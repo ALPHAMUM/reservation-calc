@@ -772,6 +772,12 @@
                             Export PDF
                         </button>
                     @endif
+                    @if($viewType === 'detail')
+                        <button type="button" onclick="window.printAllBreakdowns && window.printAllBreakdowns()" class="btn btn-primary" style="background: #0ea5e9; display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            Print Breakdown
+                        </button>
+                    @endif
                 </div>
             </div>
 
@@ -2778,17 +2784,17 @@
             }
         });
 
-        // Breakdown Modal Logic
-        $(document).on('click', '.show-breakdown-btn', function() {
-            const idx = $(this).data('res-idx');
-            const res = window.__resData[idx];
-            if (!res) return;
+        // Breakdown Modal & Printout Logic
+        let currentBreakdownIdx = null;
+
+        function buildBreakdownForIdx(idx, forPrint = false) {
+            const res = (window.__resData && window.__resData[idx]) ? window.__resData[idx] : null;
+            if (!res) return null;
 
             const property = window.__property || 'island';
             const spanInfo = (window.__accSpans && window.__accSpans[idx]) ? window.__accSpans[idx] : { span: 1, group_size: 1, is_extra_person: false };
             const isExtraPerson = spanInfo.is_extra_person || false;
 
-            // Find all occupants of this reservation group to compute distributed share
             const groupRows = window.__resData.filter(item => (item.resNo || item.conf) === (res.resNo || res.conf));
             const firstRes = groupRows[0] || res;
             let groupSize = isExtraPerson ? 1 : (res.group_size || spanInfo.group_size || Math.max(1, groupRows.length));
@@ -2801,20 +2807,60 @@
             const privCardLower = privCard.toLowerCase();
             const isValidCard = privCard !== '' && !['n', 'no', 'false', '0', 'none', 'null'].includes(privCardLower);
 
-            // For pines: determine unit label
             const unitLabel = res.village_name || 'N/A';
+            const guestName = res.gstName || res.guestName || 'Unknown';
+            const guestType = res.gstType || 'Guest';
+            const resNo = res.resNo || res.conf || 'N/A';
+
             let extraPersonNote = '';
             if ((property === 'pines' || property === 'city') && isExtraPerson) {
-                extraPersonNote = ' <span style="font-size: 0.7rem; background: rgba(251,191,36,0.2); color: #fbbf24; border-radius: 4px; padding: 2px 6px;">Extra Person</span>';
+                extraPersonNote = forPrint
+                    ? ' <span class="badge-extra">Extra Person</span>'
+                    : ' <span style="font-size: 0.7rem; background: rgba(251,191,36,0.2); color: #fbbf24; border-radius: 4px; padding: 2px 6px;">Extra Person</span>';
             }
 
-            let html = `
-                <div style="margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);">
-                    <div style="font-weight: bold; font-size: 1.25rem; color: var(--primary);">${res.gstName || res.guestName || 'Unknown'}${extraPersonNote}</div>
-                    <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
-                        Reservation <span style="color: white; font-weight: 600;">#${res.resNo || res.conf}</span> | Unit: <span style="color: white; font-weight: 600;">${unitLabel}</span>
-                        ${res.is_employee ? ' | <span class="badge badge-member" style="font-size: 0.65rem;">Employee</span>' : ''}
-                        ${isValidCard ? ` | <span class="badge badge-member" style="font-size: 0.65rem; background: var(--primary); color: black;">${privCard}</span>` : ''}
+            let html = forPrint ? `
+                <div class="occ-card">
+                    <div class="occ-header">
+                        <div>
+                            <div class="occ-name">${guestName}${extraPersonNote}</div>
+                            <div class="occ-meta">
+                                Type: <strong>${guestType}</strong> | Reservation <strong>#${resNo}</strong> | Unit: <strong>${unitLabel}</strong>
+                                ${res.is_employee ? ' | <span class="p-badge p-badge-emp">Employee</span>' : ''}
+                                ${isValidCard ? ` | <span class="p-badge p-badge-sc">${privCard}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <table class="p-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">Date</th>
+                                <th style="width: 35%;">Description</th>
+                                <th style="width: 18%;">Base Share</th>
+                                <th style="width: 17%;">SC / VAT / Disc</th>
+                                <th style="width: 15%; text-align: right;">Daily Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+            ` : `
+                <div style="margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                        <div style="font-weight: bold; font-size: 1.25rem; color: var(--primary);">${guestName}${extraPersonNote}</div>
+                        <div style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
+                            Reservation <span style="color: white; font-weight: 600;">#${resNo}</span> | Unit: <span style="color: white; font-weight: 600;">${unitLabel}</span>
+                            ${res.is_employee ? ' | <span class="badge badge-member" style="font-size: 0.65rem;">Employee</span>' : ''}
+                            ${isValidCard ? ` | <span class="badge badge-member" style="font-size: 0.65rem; background: var(--primary); color: black;">${privCard}</span>` : ''}
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-primary" onclick="window.printCurrentBreakdown && window.printCurrentBreakdown()" style="background: #0ea5e9; padding: 0.4rem 0.75rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                            Print Breakdown
+                        </button>
+                        <button type="button" class="btn btn-primary" onclick="window.printAllBreakdowns && window.printAllBreakdowns()" style="background: #6366f1; padding: 0.4rem 0.75rem; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                            Print All Occupants
+                        </button>
                     </div>
                 </div>
                 <table class="breakdown-table">
@@ -2831,6 +2877,7 @@
             `;
 
             let overallTotal = 0;
+            let accTotal = 0;
             let hasDiscount = false;
 
             (ratesToUse || []).forEach(r => {
@@ -2853,7 +2900,6 @@
                 let discVal       = parseFloat(b.discount || 0) / divisor;
                 let grossShareVal = parseFloat(b.gross_share || 0) / divisor;
 
-                // Pines base occupants: show full room rate as reference; daily/total use per-occupant share
                 if (property === 'pines' && !isExtraPerson && !isFvn) {
                     grossShareVal = parseFloat(b.gross_share || 0);
                     const occShare = rawVal;
@@ -2890,18 +2936,14 @@
                 }
 
                 if (!isFvn) {
-                    if (property === 'pines' && !isExtraPerson) {
-                        overallTotal += rawVal;
-                    } else {
-                        overallTotal += dailyVal;
-                    }
+                    const addAcc = (property === 'pines' && !isExtraPerson) ? rawVal : dailyVal;
+                    overallTotal += addAcc;
+                    accTotal += addAcc;
                 }
                 if (b.is_discounted) hasDiscount = true;
 
                 const dateStr = r.date;
                 let detailHtml = '';
-
-                // Pines & Island: show SC/VAT/Discount breakdown for base occupants and extra person
                 const showBreakdown = (property === 'island' || property === 'pines');
 
                 if (showBreakdown) {
@@ -2909,54 +2951,61 @@
                     const scDiscountPercent = @json((float)($settings['discounts']['sc_pwd']['additional_discount_percent'] ?? 20));
                     const scRemoveVat = @json(!empty($settings['discounts']['sc_pwd']['remove_vat']));
 
+                    const mutedColor = forPrint ? '#475569' : 'var(--text-muted)';
+                    const discColor = forPrint ? '#15803d' : '#4ade80';
+                    const vatExColor = forPrint ? '#dc2626' : '#f87171';
+
                     if (b.is_discounted) {
                         const discLine = (scApplyDiscount && discVal > 0)
-                            ? `<div style="font-size: 0.7rem; color: #4ade80;">- ${scDiscountPercent}% Disc: ₱${discVal.toFixed(2)}</div>`
+                            ? `<div style="font-size: 0.7rem; color: ${discColor}; font-weight: 600;">- ${scDiscountPercent}% Disc: ₱${discVal.toFixed(2)}</div>`
                             : '';
-                        const vatLine = scRemoveVat ? `<div style="font-size: 0.7rem; color: #f87171;">VAT EXEMPT</div>` : '';
+                        const vatLine = scRemoveVat ? `<div style="font-size: 0.7rem; color: ${vatExColor}; font-weight: 600;">VAT EXEMPT</div>` : '';
 
                         detailHtml = `
                             ${discLine}
-                            <div style="font-size: 0.7rem; color: var(--text-muted);">+ 10% SC: ₱${scVal.toFixed(2)}</div>
+                            <div style="font-size: 0.7rem; color: ${mutedColor};">+ 10% SC: ₱${scVal.toFixed(2)}</div>
                             ${vatLine}
                         `;
                     } else {
                         detailHtml = `
-                            <div style="font-size: 0.7rem; color: var(--text-muted);">+ 10% SC: ₱${scVal.toFixed(2)}</div>
-                            <div style="font-size: 0.7rem; color: var(--text-muted);">+ 12% VAT: ₱${vatVal.toFixed(2)}</div>
+                            <div style="font-size: 0.7rem; color: ${mutedColor};">+ 10% SC: ₱${scVal.toFixed(2)}</div>
+                            <div style="font-size: 0.7rem; color: ${mutedColor};">+ 12% VAT: ₱${vatVal.toFixed(2)}</div>
                         `;
                     }
                 }
 
+                const valColor = forPrint ? '#0f172a' : 'white';
+                const mutedText = forPrint ? '#64748b' : 'var(--text-muted)';
+                const primaryColor = forPrint ? '#4f46e5' : 'var(--primary)';
+
                 if (isFvn) {
                     const fvnLabelMap = { 0.01: '1', 0.02: '1.5', 0.5: '.5' };
-                    const numericVal = Math.round(r.val * 100) / 100; // avoid floating‑point quirks
+                    const numericVal = Math.round(r.val * 100) / 100;
                     const fvnLabel = fvnLabelMap[numericVal] || numericVal;
                     html += `
-                        <tr style="background: rgba(239, 68, 68, 0.1);">
+                        <tr style="background: ${forPrint ? '#fef2f2' : 'rgba(239, 68, 68, 0.1)'};">
                             <td style="white-space: nowrap; font-weight: 600;">${dateStr}</td>
                             <td>
-                                <div style="font-weight: 500; color: #ef4444;">${fvnLabel} Free Villa Night</div>
+                                <div style="font-weight: 600; color: ${forPrint ? '#dc2626' : '#ef4444'};">${fvnLabel} Free Villa Night</div>
                             </td>
-                            <td style="color: rgba(255,255,255,0.2);">-</td>
-                            <td style="color: rgba(255,255,255,0.2);">-</td>
-                            <td style="font-weight: bold; text-align: right; color: #ef4444;">
+                            <td style="color: ${mutedText};">-</td>
+                            <td style="color: ${mutedText};">-</td>
+                            <td style="font-weight: bold; text-align: right; color: ${forPrint ? '#dc2626' : '#ef4444'};">
                                 ₱0.00
                             </td>
                         </tr>
                     `;
                 } else if (isExtraPerson) {
-                    // Extra person row: show flat 3,700/night rate
                     html += `
-                        <tr style="background: rgba(251,191,36,0.05);">
+                        <tr style="background: ${forPrint ? '#fffbeb' : 'rgba(251,191,36,0.05)'};">
                             <td style="white-space: nowrap; font-weight: 600;">${dateStr}</td>
                             <td>
-                                <div style="font-weight: 500; color: #fbbf24;">Extra Person Charge${b.is_discounted ? ' <span style="font-size: 0.65rem; color: #4ade80;">(Senior/PWD)</span>' : ''}</div>
-                                <div style="font-size: 0.65rem; color: var(--text-muted);">Base Rate: ₱${((property === 'city') ? 1300 : 3700).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}/night</div>
+                                <div style="font-weight: 600; color: ${forPrint ? '#b45309' : '#fbbf24'};">Extra Person Charge${b.is_discounted ? ` <span style="font-size: 0.65rem; color: ${forPrint ? '#15803d' : '#4ade80'};">(Senior/PWD)</span>` : ''}</div>
+                                <div style="font-size: 0.65rem; color: ${mutedText};">Base Rate: ₱${((property === 'city') ? 1300 : 3700).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}/night</div>
                             </td>
                             <td>₱${baseVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                             <td>${showBreakdown ? detailHtml : '-'}</td>
-                            <td style="font-weight: bold; text-align: right; color: #fbbf24;">
+                            <td style="font-weight: bold; text-align: right; color: ${forPrint ? '#b45309' : '#fbbf24'};">
                                 ₱${dailyVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                             </td>
                         </tr>
@@ -2966,41 +3015,45 @@
                         <tr>
                             <td style="white-space: nowrap; font-weight: 600;">${dateStr}</td>
                             <td>
-                                <div style="font-weight: 500;">${b.is_discounted ? (isValidCard ? privCard : 'Senior/PWD') : 'Regular'} ${(property === 'pines') ? '<span style="font-size: 0.7rem; color: var(--primary);">(Per Occupant)</span>' : (groupSize > 1 ? '<span style="font-size: 0.7rem; color: var(--primary);">(' + groupSize + '-Pax Share)</span>' : '')}</div>
-                                <div style="font-size: 0.65rem; color: var(--text-muted);">Room Rate: ₱${grossShareVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}/night</div>
+                                <div style="font-weight: 500;">${b.is_discounted ? (isValidCard ? privCard : 'Senior/PWD') : 'Regular'} ${(property === 'pines') ? `<span style="font-size: 0.7rem; color: ${primaryColor};">(Per Occupant)</span>` : (groupSize > 1 ? `<span style="font-size: 0.7rem; color: ${primaryColor};">(${groupSize}-Pax Share)</span>` : '')}</div>
+                                <div style="font-size: 0.65rem; color: ${mutedText};">Room Rate: ₱${grossShareVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}/night</div>
                             </td>
                             <td>₱${baseVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                             <td>${showBreakdown ? detailHtml : '-'}</td>
-                            <td style="font-weight: bold; text-align: right; color: white;">
+                            <td style="font-weight: bold; text-align: right; color: ${valColor};">
                                 ₱${dailyVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
                             </td>
                         </tr>
                     `;
                 }
-
             });
 
-            // Add other fees — only for Island (Pines has no additional airfare/hangar/aviation/env fees)
+            const fees = res.calculated_rates || {};
             if (property !== 'pines') {
-                const fees = res.calculated_rates || {};
                 const ab = fees.air_breakdown || null;
                 const isAirSc = ab ? !!ab.is_senior_pwd : false;
                 if (isAirSc) hasDiscount = true;
 
+                const discColor = forPrint ? '#15803d' : '#4ade80';
+                const vatExColor = forPrint ? '#dc2626' : '#f87171';
+                const mutedColor = forPrint ? '#475569' : 'var(--text-muted)';
+                const valColor = forPrint ? '#0f172a' : 'white';
+                const secAccent = forPrint ? '#0284c7' : '#38bdf8';
+
                 const feeItems = [
                     {
                         key: 'air',
-                        label: 'Airfare' + (isAirSc ? ' <span style="font-size: 0.65rem; color: #4ade80;">(Senior/PWD 20% Off)</span>' : ''),
+                        label: 'Airfare' + (isAirSc ? ` <span style="font-size: 0.65rem; color: ${discColor}; font-weight: 600;">(Senior/PWD 20% Off)</span>` : ''),
                         val: fees.air,
                         nonVat: ab ? parseFloat(ab.rt_fare_non_vat || 0) : null,
-                        taxHtml: ab ? (isAirSc ? '<div style="font-size: 0.7rem; color: #f87171;">VAT EXEMPT</div>' : `<div style="font-size: 0.7rem; color: var(--text-muted);">+ 12% VAT: ₱${Math.max(0, (parseFloat(fees.air || 0) - parseFloat(ab.rt_fare_non_vat || 0))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>`) : ''
+                        taxHtml: ab ? (isAirSc ? `<div style="font-size: 0.7rem; color: ${vatExColor}; font-weight: 600;">VAT EXEMPT</div>` : `<div style="font-size: 0.7rem; color: ${mutedColor};">+ 12% VAT: ₱${Math.max(0, (parseFloat(fees.air || 0) - parseFloat(ab.rt_fare_non_vat || 0))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>`) : ''
                     },
                     {
                         key: 'avi',
-                        label: 'Aviation Operational Fee (AOF)' + (isAirSc ? ' <span style="font-size: 0.65rem; color: #4ade80;">(Senior/PWD 20% Off)</span>' : ''),
+                        label: 'Aviation Operational Fee (AOF)' + (isAirSc ? ` <span style="font-size: 0.65rem; color: ${discColor}; font-weight: 600;">(Senior/PWD 20% Off)</span>` : ''),
                         val: fees.avi,
                         nonVat: ab ? parseFloat(ab.aof_non_vat || 0) : null,
-                        taxHtml: ab ? (isAirSc ? '<div style="font-size: 0.7rem; color: #f87171;">VAT EXEMPT</div>' : `<div style="font-size: 0.7rem; color: var(--text-muted);">+ 12% VAT: ₱${Math.max(0, (parseFloat(fees.avi || 0) - parseFloat(ab.aof_non_vat || 0))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>`) : ''
+                        taxHtml: ab ? (isAirSc ? `<div style="font-size: 0.7rem; color: ${vatExColor}; font-weight: 600;">VAT EXEMPT</div>` : `<div style="font-size: 0.7rem; color: ${mutedColor};">+ 12% VAT: ₱${Math.max(0, (parseFloat(fees.avi || 0) - parseFloat(ab.aof_non_vat || 0))).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>`) : ''
                     },
                     { key: 'han', label: 'Hangar Fee', val: fees.han, nonVat: null, taxHtml: '' },
                     { key: 'env', label: 'Environmental Fee', val: fees.env, nonVat: null, taxHtml: '' }
@@ -3010,7 +3063,7 @@
                 const hasArrPort = ab ? !!ab.has_arr_port : false;
                 const hasDepPort = ab ? !!ab.has_dep_port : false;
                 if (property === 'island' && ab && (hasArrPort || hasDepPort) && parseFloat(fees.air || 0) > 0) {
-                    html += `<tr><td colspan="5" style="padding: 1rem 0.5rem 0.5rem 0.5rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: none;">Additional Fees</td></tr>`;
+                    html += `<tr><td colspan="5" style="padding: 0.85rem 0.5rem 0.4rem 0.5rem; color: ${mutedColor}; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: none;">Additional Fees</td></tr>`;
                     hasFees = true;
 
                     const leg1Code = ab.leg1_code || 'MNL - BSI';
@@ -3034,10 +3087,10 @@
 
                     let legsHtml = '';
                     if (hasArrPort) {
-                        legsHtml += `<div>✈️ <strong>${leg1Code}</strong> <span style="color: var(--text-muted);">(Base ₱${leg1Base.toLocaleString()} | ${leg1DiscBadge})</span>: <strong style="color: white;">₱${leg1Active.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</strong></div>`;
+                        legsHtml += `<div>✈️ <strong>${leg1Code}</strong> <span style="color: ${mutedColor};">(Base ₱${leg1Base.toLocaleString()} | ${leg1DiscBadge})</span>: <strong style="color: ${valColor};">₱${leg1Active.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</strong></div>`;
                     }
                     if (hasDepPort) {
-                        legsHtml += `<div>✈️ <strong>${leg2Code}</strong> <span style="color: var(--text-muted);">(Base ₱${leg2Base.toLocaleString()} | ${leg2DiscBadge})</span>: <strong style="color: white;">₱${leg2Active.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</strong></div>`;
+                        legsHtml += `<div>✈️ <strong>${leg2Code}</strong> <span style="color: ${mutedColor};">(Base ₱${leg2Base.toLocaleString()} | ${leg2DiscBadge})</span>: <strong style="color: ${valColor};">₱${leg2Active.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0})}</strong></div>`;
                     }
 
                     const baseDisplay = (hasArrPort && hasDepPort)
@@ -3056,25 +3109,25 @@
                         : (hasArrPort ? leg1Active : leg2Active);
 
                     html += `
-                        <tr style="background: rgba(56, 189, 248, 0.06); border-bottom: 1px solid rgba(56, 189, 248, 0.18);">
+                        <tr style="background: ${forPrint ? '#f0f9ff' : 'rgba(56, 189, 248, 0.06)'}; border-bottom: 1px solid ${forPrint ? '#bae6fd' : 'rgba(56, 189, 248, 0.18)'};">
                             <td colspan="2">
-                                <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: #38bdf8;">
+                                <div style="display: flex; align-items: center; gap: 6px; font-weight: 600; color: ${secAccent};">
                                     <span>Sectoral Pricing</span>
-                                    <span style="font-size: 0.65rem; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; padding: 1px 6px; border-radius: 4px;">${routeBadgeText}</span>
+                                    <span style="font-size: 0.65rem; background: ${forPrint ? '#e0f2fe' : 'rgba(56, 189, 248, 0.15)'}; border: 1px solid ${forPrint ? '#7dd3fc' : 'rgba(56, 189, 248, 0.35)'}; color: ${forPrint ? '#0369a1' : '#bae6fd'}; padding: 1px 6px; border-radius: 4px;">${routeBadgeText}</span>
                                 </div>
-                                <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 0.72rem; color: #cbd5e1;">
+                                <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 4px; font-size: 0.72rem; color: ${forPrint ? '#334155' : '#cbd5e1'};">
                                     ${legsHtml}
                                 </div>
                             </td>
-                            <td style="vertical-align: middle; color: var(--text-muted); font-size: 0.78rem;">
+                            <td style="vertical-align: middle; color: ${mutedColor}; font-size: 0.78rem;">
                                 Base: ₱${baseDisplay.toLocaleString()}
                             </td>
-                            <td style="vertical-align: middle; font-size: 0.72rem; color: #4ade80;">
+                            <td style="vertical-align: middle; font-size: 0.72rem; color: ${discColor}; font-weight: 600;">
                                 ${discColHtml}
                             </td>
-                            <td style="font-weight: 700; text-align: right; vertical-align: middle; color: #38bdf8;">
+                            <td style="font-weight: 700; text-align: right; vertical-align: middle; color: ${secAccent};">
                                 ₱${shownAmount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
-                                <div style="font-size: 0.6rem; font-weight: normal; color: var(--text-muted);">(Sectoral Base)</div>
+                                <div style="font-size: 0.6rem; font-weight: normal; color: ${mutedColor};">(Sectoral Base)</div>
                             </td>
                         </tr>
                     `;
@@ -3083,18 +3136,18 @@
                 feeItems.forEach(f => {
                     if (f.val > 0) {
                         if (!hasFees) {
-                            html += `<tr><td colspan="5" style="padding: 1rem 0.5rem 0.5rem 0.5rem; color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: none;">Additional Fees</td></tr>`;
+                            html += `<tr><td colspan="5" style="padding: 0.85rem 0.5rem 0.4rem 0.5rem; color: ${mutedColor}; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: none;">Additional Fees</td></tr>`;
                             hasFees = true;
                         }
                         const nonVatCell = (f.nonVat !== null && f.nonVat > 0)
                             ? `₱${f.nonVat.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
                             : '';
                         html += `
-                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                            <tr style="border-bottom: 1px solid ${forPrint ? '#e2e8f0' : 'rgba(255,255,255,0.05)'};">
                                 <td colspan="2">${f.label}</td>
                                 <td>${nonVatCell}</td>
                                 <td>${f.taxHtml || ''}</td>
-                                <td style="font-weight: bold; text-align: right; color: white;">₱${parseFloat(f.val).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                <td style="font-weight: bold; text-align: right; color: ${valColor};">₱${parseFloat(f.val).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
                             </tr>
                         `;
                         overallTotal += parseFloat(f.val);
@@ -3102,7 +3155,24 @@
                 });
             }
 
-            html += `
+            html += forPrint ? `
+                        </tbody>
+                        <tfoot>
+                            <tr class="p-total-row">
+                                <td colspan="4" style="text-align: right; font-weight: 700;">TOTAL BILLABLE:</td>
+                                <td style="text-align: right; font-weight: 800; font-size: 1.05rem; color: #4f46e5;">
+                                    ₱${overallTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                    ${hasDiscount ? `
+                        <div class="p-discount-box">
+                            <strong>FISCAL DISCOUNT APPLIED:</strong> VAT-Exempt status and 20% discount have been applied for this occupant based on their Senior Citizen / PWD status.
+                        </div>
+                    ` : ''}
+                </div>
+            ` : `
                     </tbody>
                     <tfoot>
                         <tr style="border-top: 2px solid var(--primary);">
@@ -3126,7 +3196,319 @@
                 ` : ''}
             `;
 
-            $('#breakdownContent').html(html);
+            return {
+                html: html,
+                guestName: guestName,
+                guestType: guestType,
+                resNo: resNo,
+                unitLabel: unitLabel,
+                accTotal: accTotal,
+                airTotal: (property !== 'pines') ? (parseFloat(fees.air || 0)) : 0,
+                aviTotal: (property !== 'pines') ? (parseFloat(fees.avi || 0)) : 0,
+                hanTotal: (property !== 'pines') ? (parseFloat(fees.han || 0)) : 0,
+                envTotal: (property !== 'pines') ? (parseFloat(fees.env || 0)) : 0,
+                overallTotal: overallTotal
+            };
+        }
+
+        function openBreakdownPrintWindow(indices) {
+            if (!window.__resData || !indices.length) return;
+            const property = window.__property || 'island';
+            const propTitleMap = {
+                island: 'Balesin Island',
+                city: 'Balesin City',
+                pines: 'Balesin Pines'
+            };
+            const propTitle = propTitleMap[property] || 'Balesin Island';
+
+            const blocks = [];
+            const summaryRows = [];
+            let grandAcc = 0, grandAir = 0, grandAvi = 0, grandHan = 0, grandEnv = 0, grandTotal = 0;
+
+            const seenSplitFvn = new Set();
+            indices.forEach(i => {
+                const tr = $('tr[data-res-idx="' + i + '"]');
+                if (tr.length && tr.attr('data-split-type') === 'fvn') {
+                    return;
+                }
+                const item = buildBreakdownForIdx(i, true);
+                if (!item) return;
+                blocks.push(item.html);
+                summaryRows.push(item);
+                grandAcc += item.accTotal;
+                grandAir += item.airTotal;
+                grandAvi += item.aviTotal;
+                grandHan += item.hanTotal;
+                grandEnv += item.envTotal;
+                grandTotal += item.overallTotal;
+            });
+
+            if (!blocks.length) return;
+
+            const firstItem = summaryRows[0];
+            const nowStr = new Date().toLocaleString();
+            const showIslandFees = (property === 'island');
+
+            let summaryHtml = '';
+            if (summaryRows.length > 1) {
+                summaryHtml = `
+                    <div class="occ-card" style="margin-top: 24px; border-color: #4f46e5;">
+                        <div class="occ-header" style="background: #eef2ff; border-bottom-color: #c7d2fe;">
+                            <div class="occ-name" style="color: #3730a3;">Summary of All Occupants (${summaryRows.length} Pax)</div>
+                        </div>
+                        <table class="p-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Occupant</th>
+                                    <th>RSVN #</th>
+                                    <th style="text-align: right;">Accommodation</th>
+                                    ${showIslandFees ? `
+                                        <th style="text-align: right;">Airfare</th>
+                                        <th style="text-align: right;">AOF</th>
+                                        <th style="text-align: right;">Hangar</th>
+                                        <th style="text-align: right;">Env Fee</th>
+                                    ` : ''}
+                                    <th style="text-align: right;">Total Billable</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${summaryRows.map((s, idx) => `
+                                    <tr>
+                                        <td>${idx + 1}</td>
+                                        <td><strong>${s.guestName}</strong> <span style="color: #64748b; font-size: 11px;">(${s.guestType})</span></td>
+                                        <td>#${s.resNo}</td>
+                                        <td style="text-align: right;">₱${s.accTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                        ${showIslandFees ? `
+                                            <td style="text-align: right;">₱${s.airTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                            <td style="text-align: right;">₱${s.aviTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                            <td style="text-align: right;">₱${s.hanTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                            <td style="text-align: right;">₱${s.envTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                        ` : ''}
+                                        <td style="text-align: right; font-weight: 700;">₱${s.overallTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                            <tfoot>
+                                <tr class="p-total-row">
+                                    <td colspan="3" style="text-align: right; font-weight: 800;">GRAND TOTAL:</td>
+                                    <td style="text-align: right; font-weight: 700;">₱${grandAcc.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                    ${showIslandFees ? `
+                                        <td style="text-align: right; font-weight: 700;">₱${grandAir.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                        <td style="text-align: right; font-weight: 700;">₱${grandAvi.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                        <td style="text-align: right; font-weight: 700;">₱${grandHan.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                        <td style="text-align: right; font-weight: 700;">₱${grandEnv.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                    ` : ''}
+                                    <td style="text-align: right; font-weight: 900; font-size: 1.1rem; color: #4f46e5;">₱${grandTotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                `;
+            }
+
+            const printDoc = `
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>Calculation Breakdown - #${firstItem.resNo}</title>
+                    <style>
+                        * { box-sizing: border-box; }
+                        body {
+                            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                            color: #0f172a;
+                            background: #ffffff;
+                            margin: 0;
+                            padding: 24px;
+                            font-size: 12.5px;
+                        }
+                        .top-bar {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            background: #f1f5f9;
+                            border: 1px solid #cbd5e1;
+                            padding: 12px 16px;
+                            border-radius: 8px;
+                            margin-bottom: 20px;
+                        }
+                        .btn-print {
+                            background: #4f46e5;
+                            color: #fff;
+                            border: none;
+                            padding: 8px 16px;
+                            border-radius: 6px;
+                            font-weight: 600;
+                            cursor: pointer;
+                            font-size: 13px;
+                        }
+                        .btn-close-win {
+                            background: #64748b;
+                            color: #fff;
+                            border: none;
+                            padding: 8px 14px;
+                            border-radius: 6px;
+                            font-weight: 600;
+                            cursor: pointer;
+                            font-size: 13px;
+                            margin-left: 8px;
+                        }
+                        .report-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-end;
+                            border-bottom: 2px solid #0f172a;
+                            padding-bottom: 12px;
+                            margin-bottom: 20px;
+                        }
+                        .report-title {
+                            font-size: 20px;
+                            font-weight: 800;
+                            color: #0f172a;
+                            margin: 0;
+                        }
+                        .report-subtitle {
+                            font-size: 13px;
+                            color: #475569;
+                            margin-top: 4px;
+                        }
+                        .occ-card {
+                            border: 1px solid #cbd5e1;
+                            border-radius: 8px;
+                            margin-bottom: 18px;
+                            overflow: hidden;
+                            page-break-inside: avoid;
+                        }
+                        .occ-header {
+                            background: #f8fafc;
+                            padding: 10px 14px;
+                            border-bottom: 1px solid #cbd5e1;
+                        }
+                        .occ-name {
+                            font-size: 15px;
+                            font-weight: 700;
+                            color: #0f172a;
+                        }
+                        .occ-meta {
+                            font-size: 12px;
+                            color: #475569;
+                            margin-top: 3px;
+                        }
+                        .badge-extra {
+                            font-size: 10px;
+                            background: #fef3c7;
+                            color: #b45309;
+                            border: 1px solid #f59e0b;
+                            padding: 1px 6px;
+                            border-radius: 4px;
+                            margin-left: 6px;
+                        }
+                        .p-badge {
+                            font-size: 10px;
+                            padding: 1px 6px;
+                            border-radius: 4px;
+                            font-weight: 600;
+                        }
+                        .p-badge-emp {
+                            background: #e0e7ff;
+                            color: #3730a3;
+                        }
+                        .p-badge-sc {
+                            background: #dcfce7;
+                            color: #15803d;
+                            border: 1px solid #86efac;
+                        }
+                        .p-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                        }
+                        .p-table th {
+                            background: #f1f5f9;
+                            color: #334155;
+                            font-size: 11px;
+                            text-transform: uppercase;
+                            letter-spacing: 0.04em;
+                            padding: 7px 10px;
+                            text-align: left;
+                            border-bottom: 1px solid #cbd5e1;
+                        }
+                        .p-table td {
+                            padding: 7px 10px;
+                            border-bottom: 1px solid #e2e8f0;
+                            vertical-align: top;
+                        }
+                        .p-total-row td {
+                            background: #f8fafc;
+                            border-top: 2px solid #94a3b8;
+                            border-bottom: none;
+                            padding: 10px;
+                        }
+                        .p-discount-box {
+                            background: #f0fdf4;
+                            border-top: 1px solid #bbf7d0;
+                            color: #166534;
+                            padding: 8px 14px;
+                            font-size: 11.5px;
+                        }
+                        @media print {
+                            .no-print { display: none !important; }
+                            body { padding: 0; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="top-bar no-print">
+                        <div style="font-weight: 600; color: #334155;">
+                            Calculation Breakdown Print Preview (${summaryRows.length} ${summaryRows.length === 1 ? 'Occupant' : 'Occupants'})
+                        </div>
+                        <div>
+                            <button class="btn-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
+                            <button class="btn-close-win" onclick="window.close()">Close</button>
+                        </div>
+                    </div>
+                    <div class="report-header">
+                        <div>
+                            <h1 class="report-title">${propTitle} — Calculation Breakdown</h1>
+                            <div class="report-subtitle">
+                                Reservation <strong>#${firstItem.resNo}</strong> • Unit: <strong>${firstItem.unitLabel}</strong> • Occupants Shown: <strong>${summaryRows.length}</strong>
+                            </div>
+                        </div>
+                        <div style="text-align: right; font-size: 11.5px; color: #64748b;">
+                            Generated: ${nowStr}
+                        </div>
+                    </div>
+                    ${blocks.join('')}
+                    ${summaryHtml}
+                </body>
+                </html>
+            `;
+
+            const win = window.open('', '_blank');
+            if (win) {
+                win.document.open();
+                win.document.write(printDoc);
+                win.document.close();
+            }
+        }
+
+        window.printCurrentBreakdown = function() {
+            if (currentBreakdownIdx === null || currentBreakdownIdx === undefined) return;
+            openBreakdownPrintWindow([currentBreakdownIdx]);
+        };
+
+        window.printAllBreakdowns = function() {
+            if (!window.__resData) return;
+            const allIndices = Object.keys(window.__resData).map(k => parseInt(k, 10)).filter(n => !isNaN(n));
+            openBreakdownPrintWindow(allIndices);
+        };
+
+        $(document).on('click', '.show-breakdown-btn', function() {
+            const idx = $(this).data('res-idx');
+            currentBreakdownIdx = idx;
+            const built = buildBreakdownForIdx(idx, false);
+            if (!built) return;
+            $('#breakdownContent').html(built.html);
         });
 
         // When the input is typed into, update the checkboxes
