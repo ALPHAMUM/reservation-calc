@@ -73,9 +73,12 @@ class SettingsService
                 'end_date' => '2026-11-30',
                 'description' => '',
                 'peak_periods' => [
-                    ['label' => 'Holy Week', 'start' => '2026-03-29', 'end' => '2026-04-05'],
-                    ['label' => 'Halloween', 'start' => '2026-10-30', 'end' => '2026-11-02'],
-                    ['label' => 'Christmas/New Year', 'start' => '2026-12-20', 'end' => '2027-01-05'],
+                    ['label' => 'Yuletide', 'start' => '2026-12-23', 'end' => '2027-01-03', 'member_rate' => 11400, 'guest_rate' => 15200],
+                    ['label' => 'Holy Week', 'start' => '2027-03-24', 'end' => '2027-03-28', 'member_rate' => 11400, 'guest_rate' => 15200],
+                    ['label' => 'Araw ng Kagitingan', 'start' => '2027-04-08', 'end' => '2027-04-11', 'member_rate' => 11400, 'guest_rate' => 15200],
+                    ['label' => "National Heroes' Day", 'start' => '2027-08-27', 'end' => '2027-08-30', 'member_rate' => 11400, 'guest_rate' => 15200],
+                    ['label' => 'Halloween', 'start' => '2027-10-29', 'end' => '2027-11-02', 'member_rate' => 11400, 'guest_rate' => 15200],
+                    ['label' => 'Yuletide', 'start' => '2027-12-22', 'end' => '2028-01-02', 'member_rate' => 11400, 'guest_rate' => 15200],
                 ],
             ],
             'fees' => [

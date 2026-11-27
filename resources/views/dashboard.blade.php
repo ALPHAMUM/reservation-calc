@@ -885,15 +885,10 @@
                 $legacyEndDet = trim((string)($legacyCfgDet['end_date'] ?? '2026-12-31'));
                 $canUseLegacyDet = false;
                 if ($property === 'island' && $legacyEnabledDet) {
-                    if ($legacyEndDet === '' || strtotime($legacyEndDet . ' 23:59:59') >= time()) {
-                        $canUseLegacyDet = true;
-                    } else {
-                        foreach ($reservations as $_rCheck) {
-                            $arrCheck = substr(trim((string)($_rCheck['arrdt'] ?? $_rCheck['arrDt'] ?? '')), 0, 10);
-                            if ($arrCheck && strtotime($arrCheck) <= strtotime($legacyEndDet . ' 23:59:59')) {
-                                $canUseLegacyDet = true;
-                                break;
-                            }
+                    foreach ($reservations as $_rCheck) {
+                        if (!empty($_rCheck['calculated_rates']['air_breakdown']['can_use_legacy'])) {
+                            $canUseLegacyDet = true;
+                            break;
                         }
                     }
                 }

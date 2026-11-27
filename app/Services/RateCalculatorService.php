@@ -389,14 +389,16 @@ class RateCalculatorService
             }
 
             $isPeak = false;
+            $matchedPeakPeriod = null;
             if ($checkInDate) {
-                $checkInTime = strtotime($checkInDate);
+                $checkInTime = strtotime(substr(trim($checkInDate), 0, 10));
                 $peakPeriods = $this->settings['promo_rates']['peak_periods'] ?? [];
                 foreach ($peakPeriods as $period) {
                     $peakStart = !empty($period['start']) ? strtotime($period['start']) : null;
-                    $peakEnd = !empty($period['end']) ? strtotime($period['end']) : null;
+                    $peakEnd = !empty($period['end']) ? strtotime($period['end'] . ' 23:59:59') : null;
                     if ($peakStart && $peakEnd && $checkInTime >= $peakStart && $checkInTime <= $peakEnd) {
                         $isPeak = true;
+                        $matchedPeakPeriod = $period;
                         break;
                     }
                 }
@@ -456,7 +458,7 @@ class RateCalculatorService
                     $newAirSc = round($scAmt, 2);
                     $newRtScNonVat = $newAirSc;
                 } else {
-                    $airCalc = $this->calculateSectoralAirfareBreakdown($passenger, $passengerClass, $checkInDate);
+                    $airCalc = $this->calculateSectoralAirfareBreakdown($passenger, $passengerClass, $checkInDate, $isPeak, $matchedPeakPeriod);
                     $newRtRegNonVat = $airCalc['rt_fare_reg_non_vat'];
                     $newRtScNonVat  = $airCalc['rt_fare_sc_non_vat'];
                     $newAirRegular  = $airCalc['air_regular'];
@@ -831,7 +833,10 @@ class RateCalculatorService
     }
 
     /**
-     * Determine if the Old Rate / Old AOF option is available (not yet past the stated cutoff End Date).
+     * Determine if the Old Rate / Old AOF option is available for a reservation date.
+     * Available when check-in date is on/before the Stated End Date (e.g. 2026-12-31)
+     * OR falls inside a Peak Period that starts on/before the Stated End Date (e.g. Dec 23, 2026 - Jan 3, 2027 Yuletide).
+     * 2027 Peak Periods (and 2027 dates after Dec 2026 Yuletide) strictly use New Rates.
      */
     public function isLegacyOptionAvailable(?string $checkInDate = null): bool
     {
@@ -847,17 +852,25 @@ class RateCalculatorService
         if ($endTs === false) {
             return true;
         }
-        // Available while current date is not past the cutoff date, OR the reservation check-in date is on/before cutoff
-        if (time() <= $endTs) {
-            return true;
-        }
         if ($checkInDate) {
             $checkInTs = strtotime(substr(trim($checkInDate), 0, 10));
-            if ($checkInTs !== false && $checkInTs <= $endTs) {
-                return true;
+            if ($checkInTs !== false) {
+                if ($checkInTs <= $endTs) {
+                    return true;
+                }
+                // Also allow if checkInDate falls within a Peak Period that starts on or before the cutoff date (e.g. Dec 23, 2026 – Jan 3, 2027 Yuletide)
+                $peakPeriods = $this->settings['promo_rates']['peak_periods'] ?? [];
+                foreach ($peakPeriods as $period) {
+                    $pStart = !empty($period['start']) ? strtotime($period['start']) : null;
+                    $pEnd   = !empty($period['end']) ? strtotime($period['end'] . ' 23:59:59') : null;
+                    if ($pStart && $pEnd && $pStart <= $endTs && $checkInTs >= $pStart && $checkInTs <= $pEnd) {
+                        return true;
+                    }
+                }
+                return false;
             }
         }
-        return false;
+        return time() <= $endTs;
     }
 
     /**
@@ -942,7 +955,7 @@ class RateCalculatorService
         ];
     }
 
-    private function calculateSectoralAirfareBreakdown(array $passenger, string $passengerClass, ?string $checkInDate): array
+    private function calculateSectoralAirfareBreakdown(array $passenger, string $passengerClass, ?string $checkInDate, bool $isPeak = false, ?array $matchedPeakPeriod = null): array
     {
         $flightLegs = $this->resolveFlightLegs($passenger);
         $hasArrPort = $flightLegs['has_arr_port'];
@@ -1057,9 +1070,29 @@ class RateCalculatorService
         $base1 = $resolveExactBase($base1Raw, false);
         $base2 = $resolveExactBase($base2Raw, true);
 
-        $resolveLegMeta = function (?string $dateStr) use ($effectiveClass, $guestDiscPercent, $memberDiscPercent, $weekdayExtraEnabled, $weekdayExtraPercent): array {
+        $peakPeriods = $this->settings['promo_rates']['peak_periods'] ?? [];
+        $isDateInPeak = function (?string $dateStr) use ($peakPeriods): bool {
+            if (!$dateStr) {
+                return false;
+            }
+            $ts = strtotime(substr(trim($dateStr), 0, 10));
+            if ($ts === false) {
+                return false;
+            }
+            foreach ($peakPeriods as $period) {
+                $pStart = !empty($period['start']) ? strtotime($period['start']) : null;
+                $pEnd   = !empty($period['end']) ? strtotime($period['end'] . ' 23:59:59') : null;
+                if ($pStart && $pEnd && $ts >= $pStart && $ts <= $pEnd) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
+        $resolveLegMeta = function (?string $dateStr) use ($effectiveClass, $guestDiscPercent, $memberDiscPercent, $weekdayExtraEnabled, $weekdayExtraPercent, $isPeak, $isDateInPeak): array {
+            $legPeak = $isPeak || $isDateInPeak($dateStr);
             $isWeekday = false;
-            if ($dateStr) {
+            if ($dateStr && !$legPeak) {
                 $ts = strtotime($dateStr);
                 if ($ts !== false) {
                     $dayNum = (int) date('N', $ts); // 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun
@@ -1069,11 +1102,11 @@ class RateCalculatorService
             }
 
             $disc = ($effectiveClass === 'member') ? $memberDiscPercent : (($effectiveClass === 'public') ? 0.0 : $guestDiscPercent);
-            if ($weekdayExtraEnabled && $isWeekday && $effectiveClass !== 'public') {
+            if (!$legPeak && $weekdayExtraEnabled && $isWeekday && $effectiveClass !== 'public') {
                 $disc += $weekdayExtraPercent;
             }
             return [
-                'day_type'     => $isWeekday ? 'WD' : 'WE',
+                'day_type'     => $legPeak ? 'PEAK' : ($isWeekday ? 'WD' : 'WE'),
                 'disc_percent' => $disc,
             ];
         };
@@ -1084,6 +1117,18 @@ class RateCalculatorService
         // Step 1 & 2 (Regular — only calculate populated legs, rounded to whole numbers)
         $leg1Reg = $hasArrPort ? ($base1 * (1 - ($leg1Meta['disc_percent'] / 100))) : 0.0;
         $leg2Reg = $hasDepPort ? ($base2 * (1 - ($leg2Meta['disc_percent'] / 100))) : 0.0;
+
+        // If a custom Member/Guest Peak Period rate was configured on the matched Peak Period, apply it
+        if ($isPeak && $matchedPeakPeriod && in_array($effectiveClass, ['member', 'guest'], true)) {
+            $cfgPeakRate = (float) ($matchedPeakPeriod[$effectiveClass . '_rate'] ?? 0);
+            $defaultPeakMnl = ($effectiveClass === 'member') ? 11400.0 : 15200.0;
+            if ($cfgPeakRate > 0 && abs($cfgPeakRate - $defaultPeakMnl) >= 1.0) {
+                $customNonVatRt = $cfgPeakRate / (1 + ($vatRate / 100));
+                $leg1Reg = $hasArrPort ? ($customNonVatRt / 2) : 0.0;
+                $leg2Reg = $hasDepPort ? ($customNonVatRt / 2) : 0.0;
+            }
+        }
+
         $rtFareRegRaw = $leg1Reg + $leg2Reg;
         $rtFareRegNonVat = round($rtFareRegRaw, 0);
         $airRegular = round($rtFareRegRaw * (1 + ($vatRate / 100)), 0);

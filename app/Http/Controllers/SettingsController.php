@@ -207,10 +207,14 @@ class SettingsController extends Controller
         if (isset($input['peak_periods']['start']) && isset($input['peak_periods']['end'])) {
             foreach ($input['peak_periods']['start'] as $index => $start) {
                 if (!empty($start) && !empty($input['peak_periods']['end'][$index])) {
+                    $memPeakRaw = $input['peak_periods']['member_rate'][$index] ?? null;
+                    $gstPeakRaw = $input['peak_periods']['guest_rate'][$index] ?? null;
                     $peakPeriods[] = [
                         'label' => $input['peak_periods']['label'][$index] ?? '',
                         'start' => $start,
                         'end' => $input['peak_periods']['end'][$index],
+                        'member_rate' => ($memPeakRaw !== null && $memPeakRaw !== '') ? (int) round((float) $memPeakRaw) : 11400,
+                        'guest_rate' => ($gstPeakRaw !== null && $gstPeakRaw !== '') ? (int) round((float) $gstPeakRaw) : 15200,
                     ];
                 }
             }

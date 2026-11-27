@@ -726,29 +726,74 @@
                 </div>
 
                 <div style="margin-top: 1.5rem;">
-                    <label class="form-label">Peak Periods (Promo rates do not apply during these dates)</label>
+                    <label class="form-label">Peak Periods (Configure Peak Dates, Member Rate &amp; Guest Rate — 2027 Peak uses New Rates; Dec 2026 Yuletide allows optional New / Old Rate)</label>
                     <div id="peak-periods-container">
                         @forelse($settings['promo_rates']['peak_periods'] ?? [] as $period)
-                            <div class="peak-period-row">
-                                <div style="flex:1.5">
-                                    <input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description (e.g. Holy Week)" value="{{ $period['label'] ?? '' }}">
+                            @php
+                                $pStart = $period['start'] ?? '';
+                                $pIs2026OrCutoff = $pStart !== '' && substr($pStart, 0, 4) <= '2026';
+                                $pMemRate = (int) round((float)($period['member_rate'] ?? 11400));
+                                $pGstRate = (int) round((float)($period['guest_rate'] ?? 15200));
+                            @endphp
+                            <div class="peak-period-row" style="align-items: flex-end; flex-wrap: wrap; gap: 0.65rem; padding: 0.75rem; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 0.65rem; margin-bottom: 0.75rem;">
+                                <div style="flex: 1.4; min-width: 170px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Description</label>
+                                    <input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description (e.g. Yuletide)" value="{{ $period['label'] ?? '' }}">
                                 </div>
-                                <div style="flex:1">
-                                    <input type="date" name="peak_periods[start][]" class="form-control" value="{{ $period['start'] }}">
+                                <div style="flex: 1; min-width: 140px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Start Date</label>
+                                    <input type="date" name="peak_periods[start][]" class="form-control" value="{{ $pStart }}">
                                 </div>
-                                <div style="color:var(--text-muted)">to</div>
-                                <div style="flex:1">
-                                    <input type="date" name="peak_periods[end][]" class="form-control" value="{{ $period['end'] }}">
+                                <div style="color:var(--text-muted); padding-bottom: 0.65rem;">to</div>
+                                <div style="flex: 1; min-width: 140px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">End Date</label>
+                                    <input type="date" name="peak_periods[end][]" class="form-control" value="{{ $period['end'] ?? '' }}">
                                 </div>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="this.parentElement.remove()" style="background: #ef4444">Remove</button>
+                                <div style="flex: 0.9; min-width: 125px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #c7d2fe;">Member Rate (₱)</label>
+                                    <input type="number" step="1" name="peak_periods[member_rate][]" class="form-control" value="{{ $pMemRate }}">
+                                </div>
+                                <div style="flex: 0.9; min-width: 125px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #e9d5ff;">Guest Rate (₱)</label>
+                                    <input type="number" step="1" name="peak_periods[guest_rate][]" class="form-control" value="{{ $pGstRate }}">
+                                </div>
+                                <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+                                    @if($pIs2026OrCutoff)
+                                        <span style="font-size: 0.68rem; background: rgba(251, 191, 36, 0.15); border: 1px solid rgba(251, 191, 36, 0.4); color: #fde68a; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">
+                                            Dec 2026: Optional New / Old Rate (₱5,600 / ₱12,320)
+                                        </span>
+                                    @else
+                                        <span style="font-size: 0.68rem; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; padding: 2px 7px; border-radius: 4px; white-space: nowrap;">
+                                            2027 Peak: New Rates Only
+                                        </span>
+                                    @endif
+                                    <button type="button" class="btn btn-primary btn-sm" onclick="this.closest('.peak-period-row').remove()" style="background: #ef4444; height: 38px;">Remove</button>
+                                </div>
                             </div>
                         @empty
-                            <div class="peak-period-row">
-                                <div style="flex:1.5"><input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description"></div>
-                                <div style="flex:1"><input type="date" name="peak_periods[start][]" class="form-control"></div>
-                                <div style="color:var(--text-muted)">to</div>
-                                <div style="flex:1"><input type="date" name="peak_periods[end][]" class="form-control"></div>
-                                <button type="button" class="btn btn-primary btn-sm" onclick="this.parentElement.remove()" style="background: #ef4444">Remove</button>
+                            <div class="peak-period-row" style="align-items: flex-end; flex-wrap: wrap; gap: 0.65rem; padding: 0.75rem; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 0.65rem; margin-bottom: 0.75rem;">
+                                <div style="flex: 1.4; min-width: 170px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Description</label>
+                                    <input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description">
+                                </div>
+                                <div style="flex: 1; min-width: 140px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Start Date</label>
+                                    <input type="date" name="peak_periods[start][]" class="form-control">
+                                </div>
+                                <div style="color:var(--text-muted); padding-bottom: 0.65rem;">to</div>
+                                <div style="flex: 1; min-width: 140px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">End Date</label>
+                                    <input type="date" name="peak_periods[end][]" class="form-control">
+                                </div>
+                                <div style="flex: 0.9; min-width: 125px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #c7d2fe;">Member Rate (₱)</label>
+                                    <input type="number" step="1" name="peak_periods[member_rate][]" class="form-control" value="11400">
+                                </div>
+                                <div style="flex: 0.9; min-width: 125px;">
+                                    <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #e9d5ff;">Guest Rate (₱)</label>
+                                    <input type="number" step="1" name="peak_periods[guest_rate][]" class="form-control" value="15200">
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="this.closest('.peak-period-row').remove()" style="background: #ef4444; height: 38px;">Remove</button>
                             </div>
                         @endforelse
                     </div>
@@ -1480,12 +1525,30 @@
         const container = document.getElementById('peak-periods-container');
         const row = document.createElement('div');
         row.className = 'peak-period-row';
+        row.style.cssText = 'align-items: flex-end; flex-wrap: wrap; gap: 0.65rem; padding: 0.75rem; background: rgba(15, 23, 42, 0.4); border: 1px solid var(--border); border-radius: 0.65rem; margin-bottom: 0.75rem;';
         row.innerHTML = `
-            <div style="flex:1.5"><input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description"></div>
-            <div style="flex:1"><input type="date" name="peak_periods[start][]" class="form-control"></div>
-            <div style="color:var(--text-muted)">to</div>
-            <div style="flex:1"><input type="date" name="peak_periods[end][]" class="form-control"></div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="this.parentElement.remove()" style="background: #ef4444">Remove</button>
+            <div style="flex: 1.4; min-width: 170px;">
+                <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Description</label>
+                <input type="text" name="peak_periods[label][]" class="form-control" placeholder="Description">
+            </div>
+            <div style="flex: 1; min-width: 140px;">
+                <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">Start Date</label>
+                <input type="date" name="peak_periods[start][]" class="form-control">
+            </div>
+            <div style="color:var(--text-muted); padding-bottom: 0.65rem;">to</div>
+            <div style="flex: 1; min-width: 140px;">
+                <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem;">End Date</label>
+                <input type="date" name="peak_periods[end][]" class="form-control">
+            </div>
+            <div style="flex: 0.9; min-width: 125px;">
+                <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #c7d2fe;">Member Rate (₱)</label>
+                <input type="number" step="1" name="peak_periods[member_rate][]" class="form-control" value="11400">
+            </div>
+            <div style="flex: 0.9; min-width: 125px;">
+                <label class="form-label" style="font-size: 0.75rem; margin-bottom: 0.25rem; color: #e9d5ff;">Guest Rate (₱)</label>
+                <input type="number" step="1" name="peak_periods[guest_rate][]" class="form-control" value="15200">
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="this.closest('.peak-period-row').remove()" style="background: #ef4444; height: 38px;">Remove</button>
         `;
         container.appendChild(row);
     }
