@@ -1,0 +1,108 @@
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+<meta charset="utf-8">
+<title>User Acceptance Test (UAT) - Balesin Island Airfare &amp; Calculation Breakdown</title>
+<style>
+    body { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; color: #1e293b; font-size: 10.5pt; line-height: 1.35; }
+    h1 { font-size: 16pt; color: #0f172a; margin-bottom: 4pt; border-bottom: 2px solid #4f46e5; padding-bottom: 4pt; }
+    h2 { font-size: 12.5pt; color: #1e3a8a; margin-top: 12pt; margin-bottom: 4pt; }
+    table { width: 100%; border-collapse: collapse; margin-top: 4pt; margin-bottom: 10pt; font-size: 9.5pt; }
+    th { background-color: #1e293b; color: #ffffff; font-weight: bold; text-align: left; padding: 5pt 7pt; border: 1px solid #94a3b8; }
+    td { padding: 5pt 7pt; border: 1px solid #cbd5e1; vertical-align: top; }
+    tr:nth-child(even) td { background-color: #f8fafc; }
+    .right { text-align: right; }
+    .center { text-align: center; }
+</style>
+</head>
+<body>
+<h1>User Acceptance Test (UAT) — Balesin Island Airfare &amp; Calculation Breakdown</h1>
+<p style="margin: 4pt 0 10pt 0; color: #334155;">
+    <strong>Project:</strong> Balesin Reservation Rate Calculator &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Date:</strong> November 25, 2026 &nbsp;&nbsp;|&nbsp;&nbsp;
+    <strong>Tester:</strong> ___________________________
+</p>
+
+<h2>1. Quick Rate Reference (Rounded Whole Numbers)</h2>
+<p style="margin: 2pt 0 6pt 0; font-size: 9.5pt;">
+    • <strong>Schedule:</strong> <strong>Weekday (WD)</strong> = <code>Sun–Thu</code> &nbsp;|&nbsp; <strong>Weekend (WE)</strong> = <code>Fri–Sat</code><br>
+    • <strong>Sectoral Base (Per Leg, Non-VAT):</strong> Manila (<code>MNL ⇄ BSI</code>) = <strong>₱8,482</strong> &nbsp;|&nbsp; Clark (<code>CRK ⇄ BSI</code>) = <strong>₱7,589</strong><br>
+    • <strong>AOF (w/ 12% VAT):</strong> Guest = <strong>₱2,500</strong> (<code>₱2,232</code> Non-VAT; <code>₱1,786</code> SC/PWD) &nbsp;|&nbsp; Member = <strong>₱2,200</strong> (<code>₱1,964</code> Non-VAT; <code>₱1,571</code> SC/PWD)
+</p>
+
+<table>
+    <tr>
+        <th>Category</th>
+        <th class="center">Discount</th>
+        <th class="right">Manila Per Leg</th>
+        <th class="right">Manila RT (w/ VAT)</th>
+        <th class="right">Clark Per Leg</th>
+        <th class="right">Clark RT (w/ VAT)</th>
+    </tr>
+    <tr><td><strong>Guest — Weekend (Fri–Sat)</strong></td><td class="center">20%</td><td class="right">₱6,786</td><td class="right"><strong>₱15,200</strong></td><td class="right">₱6,071</td><td class="right"><strong>₱13,600</strong></td></tr>
+    <tr><td><strong>Guest — Weekday (Sun–Thu)</strong></td><td class="center">30%</td><td class="right">₱5,937</td><td class="right"><strong>₱13,300</strong></td><td class="right">₱5,312 / ₱5,313</td><td class="right"><strong>₱11,900</strong></td></tr>
+    <tr><td><strong>Member — Weekend (Fri–Sat)</strong></td><td class="center">40%</td><td class="right">₱5,089</td><td class="right"><strong>₱11,400</strong></td><td class="right">₱4,554</td><td class="right"><strong>₱10,200</strong></td></tr>
+    <tr><td><strong>Member — Weekday (Sun–Thu)</strong></td><td class="center">50%</td><td class="right">₱4,241</td><td class="right"><strong>₱9,500</strong></td><td class="right">₱3,795</td><td class="right"><strong>₱8,500</strong></td></tr>
+    <tr><td><strong>Senior / PWD (VAT Exempt)</strong></td><td class="center">20%</td><td class="right">₱6,786</td><td class="right"><strong>₱13,571</strong></td><td class="right">₱6,071</td><td class="right"><strong>₱12,143</strong></td></tr>
+</table>
+
+<h2>2. UAT Checklist</h2>
+<table>
+    <tr>
+        <th style="width: 5%;">#</th>
+        <th style="width: 22%;">Feature / Scenario</th>
+        <th style="width: 30%;">What to Check</th>
+        <th style="width: 31%;">Expected Result</th>
+        <th style="width: 12%;">Pass / Fail</th>
+    </tr>
+    <tr>
+        <td class="center"><strong>1</strong></td>
+        <td><strong>Setup — Whole-Number Airfare &amp; AOF</strong></td>
+        <td>Open <code>/setup</code> → <strong>Balesin Island</strong>. Check Base Airfare, Sectoral Rates, and AOF.</td>
+        <td>• All amounts are whole numbers (no decimals).<br>• Weekday rule is <strong>Sun–Thu</strong> (+10% discount); Weekend is <strong>Fri–Sat</strong>.<br>• AOF defaults to <strong>₱2,500 (Guest)</strong> and <strong>₱2,200 (Member)</strong>.</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+    <tr>
+        <td class="center"><strong>2</strong></td>
+        <td><strong>Per-Leg Airfare via <code>arrPort</code> &amp; <code>depPort</code></strong></td>
+        <td>Open <strong>Detailed Records</strong> for a reservation with <code>arrPort</code> / <code>depPort</code> (<code>Manila</code> or <code>Clark</code>).</td>
+        <td>• <strong>Both ports set:</strong> Calculates Leg 1 + Leg 2.<br>• <strong>Only 1 port set:</strong> Calculates only that 1 leg.<br>• <strong>Both ports empty (<code>""</code>):</strong> Airfare is <strong>blank / ₱0</strong>.</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+    <tr>
+        <td class="center"><strong>3</strong></td>
+        <td><strong>Detailed Records — Airfare (Per Leg) Column</strong></td>
+        <td>Check the <strong>Airfare (Per Leg)</strong> column next to <strong>Occupant</strong> in Detailed Records.</td>
+        <td>• Shows total Airfare and per-leg pills (e.g. <code>MNL - BSI (WD) ₱5,937</code>).<br>• Cell is blank when both <code>arrPort</code> and <code>depPort</code> are empty.</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+    <tr>
+        <td class="center"><strong>4</strong></td>
+        <td><strong>SC / PWD Override Toggle</strong></td>
+        <td>Click an occupant's <strong>SC / PWD</strong> button and switch between <code>Airfare Only</code>, <code>Both SC</code>, and <code>Regular</code>.</td>
+        <td>• Per-leg airfare, AOF, and Total Rate immediately update to 20% off + VAT Exempt (or back to Regular).</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+    <tr>
+        <td class="center"><strong>5</strong></td>
+        <td><strong>Calculation Breakdown Modal</strong></td>
+        <td>Click the info (<code>i</code>) button next to an occupant's <strong>Total Rate</strong>.</td>
+        <td>• Shows <strong>Sectoral Pricing</strong> row with active route (<code>MNL - BSI • BSI - MNL</code>) and leg amounts.<br>• Hidden if both <code>arrPort</code> and <code>depPort</code> are empty.</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+    <tr>
+        <td class="center"><strong>6</strong></td>
+        <td><strong>Print Breakdown &amp; Print All Occupants</strong></td>
+        <td>Inside Calculation Breakdown, click <strong>Print Breakdown</strong> and <strong>Print All Occupants</strong> (to the right of the occupant name).</td>
+        <td>• <strong>Print Breakdown</strong> prints the current occupant's full breakdown.<br>• <strong>Print All Occupants</strong> prints all occupants plus a Grand Total Summary table.</td>
+        <td>☐ Pass<br>☐ Fail</td>
+    </tr>
+</table>
+
+<h2>3. Sign-Off</h2>
+<p style="margin-top: 14pt;">
+    <strong>Approved By:</strong> ___________________________ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    <strong>Signature:</strong> ___________________________ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+    <strong>Date:</strong> _______________
+</p>
+</body>
+</html>
