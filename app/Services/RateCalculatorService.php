@@ -365,19 +365,28 @@ class RateCalculatorService
         $routeSummary = $leg1Code . ' / ' . $leg2Code;
         $checkInDate = $passenger['arrdt'] ?? $passenger['arrDt'] ?? null;
         $vatRate = (float) ($this->settings['discounts']['vat_rate'] ?? 12);
+        $canUseLegacy = $this->isLegacyOptionAvailable($checkInDate);
+        $requestedRateMode = strtolower(trim((string) ($passenger['rate_mode'] ?? request('rate_mode', 'new'))));
+        $useLegacySetup = $canUseLegacy && ($requestedRateMode === 'old');
+        $legacyCfg = $this->settings['legacy_setup'] ?? [];
 
-        if ($isInfant) {
-            // Infants (age < 2) are exempt from airfare
-            $airfare = 0;
-        } elseif (!$flightLegs['has_arr_port'] && !$flightLegs['has_dep_port']) {
-            // Both arrPort and depPort are empty — airfare is 0 / blank
-            $airfare = 0;
-        } elseif (isset($passenger['rate_metadata']) && str_contains(strtoupper($passenger['rate_metadata']), 'AIRFARE:EXEMPT')) {
-            $airfare = 0;
-        } else {
+        $newAirRegular = 0.0;
+        $newAirSc = 0.0;
+        $newRtRegNonVat = 0.0;
+        $newRtScNonVat = 0.0;
+
+        $oldAirRegular = 0.0;
+        $oldAirSc = 0.0;
+        $oldRtRegNonVat = 0.0;
+        $oldRtScNonVat = 0.0;
+
+        $isAirfareExempt = isset($passenger['rate_metadata']) && str_contains(strtoupper($passenger['rate_metadata']), 'AIRFARE:EXEMPT');
+
+        if (!$isInfant && !$isAirfareExempt) {
             $passengerClass = $isEmployee ? 'employee' : ($isMember ? 'member' : 'guest');
-            if ($isOthers)
+            if ($isOthers) {
                 $passengerClass = 'others';
+            }
 
             $isPeak = false;
             if ($checkInDate) {
@@ -393,47 +402,78 @@ class RateCalculatorService
                 }
             }
 
-            // Determine if promo rate is active and applicable for the reservation date
-            $usePromo = false;
-            $promoSettings = $this->settings['promo_rates'] ?? [];
-            if (!empty($promoSettings['active']) && $checkInDate && !$isPeak) {
-                $checkInTime = strtotime($checkInDate);
-                $promoStart = !empty($promoSettings['start_date']) ? strtotime($promoSettings['start_date']) : null;
-                $promoEnd = !empty($promoSettings['end_date']) ? strtotime($promoSettings['end_date']) : null;
-                
-                $inPromoRange = true;
-                if ($promoStart && $checkInTime < $promoStart) {
-                    $inPromoRange = false;
+            $scSettings  = $this->settings['discounts']['sc_pwd'] ?? [];
+            $removeVat   = $scSettings['remove_vat'] ?? true;
+            $applyDisc   = $scSettings['apply_discount'] ?? true;
+            $discPercent = $applyDisc ? (float) ($scSettings['additional_discount_percent'] ?? 20) : 0.0;
+
+            // 1. Compute Old Rate (Legacy) Airfare values
+            $legacyClass = $isEmployee ? 'employee' : ($isMember || $isOthers ? 'member' : 'guest');
+            $useOldPromo = !empty($legacyCfg['use_promo']) && !$isPeak;
+            if ($useOldPromo) {
+                $legacyAmt = (float) ($legacyCfg['promo_' . $legacyClass] ?? ($legacyClass === 'member' ? 4200 : ($legacyClass === 'employee' ? 2800 : 6200)));
+            } else {
+                $legacyAmt = (float) ($legacyCfg['base_' . $legacyClass] ?? ($legacyClass === 'member' ? 5600 : ($legacyClass === 'employee' ? 2800 : 12320)));
+            }
+            $oldAirRegular = $legacyAmt;
+            $oldRtRegNonVat = round($legacyAmt / (1 + ($vatRate / 100)), 2);
+            $oldScAmt = $removeVat ? ($legacyAmt / (1 + ($vatRate / 100))) : $legacyAmt;
+            if ($discPercent > 0 && $legacyClass === 'guest' && $isPeak) {
+                $oldScAmt = $oldScAmt * (1 - ($discPercent / 100));
+            }
+            $oldAirSc = round($oldScAmt, 2);
+            $oldRtScNonVat = $oldAirSc;
+
+            // 2. Compute New Rate (Sectoral) Airfare values
+            if ($flightLegs['has_arr_port'] || $flightLegs['has_dep_port']) {
+                $usePromo = false;
+                $promoSettings = $this->settings['promo_rates'] ?? [];
+                if (!empty($promoSettings['active']) && $checkInDate && !$isPeak) {
+                    $checkInTime = strtotime($checkInDate);
+                    $promoStart = !empty($promoSettings['start_date']) ? strtotime($promoSettings['start_date']) : null;
+                    $promoEnd = !empty($promoSettings['end_date']) ? strtotime($promoSettings['end_date']) : null;
+
+                    $inPromoRange = true;
+                    if ($promoStart && $checkInTime < $promoStart) {
+                        $inPromoRange = false;
+                    }
+                    if ($promoEnd && $checkInTime > $promoEnd) {
+                        $inPromoRange = false;
+                    }
+                    if ($inPromoRange) {
+                        $usePromo = true;
+                    }
                 }
-                if ($promoEnd && $checkInTime > $promoEnd) {
-                    $inPromoRange = false;
-                }
-                
-                if ($inPromoRange) {
-                    $usePromo = true;
+
+                if ($usePromo) {
+                    $promoAmt = (float) ($this->settings['promo_rates'][$passengerClass] ?? 0);
+                    $newAirRegular = $promoAmt;
+                    $newRtRegNonVat = round($promoAmt / (1 + ($vatRate / 100)), 2);
+                    $scAmt = $removeVat ? ($promoAmt / (1 + ($vatRate / 100))) : $promoAmt;
+                    if ($discPercent > 0 && $passengerClass === 'guest' && $isPeak) {
+                        $scAmt = $scAmt * (1 - ($discPercent / 100));
+                    }
+                    $newAirSc = round($scAmt, 2);
+                    $newRtScNonVat = $newAirSc;
+                } else {
+                    $airCalc = $this->calculateSectoralAirfareBreakdown($passenger, $passengerClass, $checkInDate);
+                    $newRtRegNonVat = $airCalc['rt_fare_reg_non_vat'];
+                    $newRtScNonVat  = $airCalc['rt_fare_sc_non_vat'];
+                    $newAirRegular  = $airCalc['air_regular'];
+                    $newAirSc       = $airCalc['air_sc'];
                 }
             }
 
-            if ($usePromo) {
-                $promoAmt = (float) ($this->settings['promo_rates'][$passengerClass] ?? 0);
-                $airRegular = $promoAmt;
-                $rtFareRegNonVat = round($promoAmt / (1 + ($vatRate / 100)), 2);
-                $scSettings  = $this->settings['discounts']['sc_pwd'] ?? [];
-                $removeVat   = $scSettings['remove_vat'] ?? true;
-                $applyDisc   = $scSettings['apply_discount'] ?? true;
-                $discPercent = $applyDisc ? (float) ($scSettings['additional_discount_percent'] ?? 20) : 0.0;
-                $scAmt = $removeVat ? ($promoAmt / (1 + ($vatRate / 100))) : $promoAmt;
-                if ($discPercent > 0 && $passengerClass === 'guest' && $isPeak) {
-                    $scAmt = $scAmt * (1 - ($discPercent / 100));
-                }
-                $airSc = round($scAmt, 2);
-                $rtFareScNonVat = $airSc;
+            if ($useLegacySetup) {
+                $airRegular      = $oldAirRegular;
+                $airSc           = $oldAirSc;
+                $rtFareRegNonVat = $oldRtRegNonVat;
+                $rtFareScNonVat  = $oldRtScNonVat;
             } else {
-                $airCalc = $this->calculateSectoralAirfareBreakdown($passenger, $passengerClass, $checkInDate);
-                $rtFareRegNonVat = $airCalc['rt_fare_reg_non_vat'];
-                $rtFareScNonVat  = $airCalc['rt_fare_sc_non_vat'];
-                $airRegular      = $airCalc['air_regular'];
-                $airSc           = $airCalc['air_sc'];
+                $airRegular      = $newAirRegular;
+                $airSc           = $newAirSc;
+                $rtFareRegNonVat = $newRtRegNonVat;
+                $rtFareScNonVat  = $newRtScNonVat;
             }
 
             $airfare = ($hasAirSc && !$isEmployee) ? $airSc : $airRegular;
@@ -476,14 +516,43 @@ class RateCalculatorService
             $aofApplies = ['member', 'guest'];
         }
 
+        $newAofRegular = 0.0;
+        $newAofSc = 0.0;
+        $newAofRegNonVat = 0.0;
+        $newAofScNonVat = 0.0;
+
+        $oldAofRegular = 0.0;
+        $oldAofSc = 0.0;
+        $oldAofRegNonVat = 0.0;
+        $oldAofScNonVat = 0.0;
+
         $isAirfareExempt = isset($passenger['rate_metadata']) && str_contains(strtoupper($passenger['rate_metadata']), 'AIRFARE:EXEMPT');
         if (!$isInfant && !$isAirfareExempt && in_array($paxClass, $aofApplies)) {
+            $legacyAofAmt = $this->calculateLegacyAof($checkInDate);
+            $oldAofRegNonVat = round($legacyAofAmt / (1 + ($vatRate / 100)), 2);
+            $oldAofScNonVat  = $legacyAofAmt;
+            $oldAofRegular   = $legacyAofAmt;
+            $oldAofSc        = $legacyAofAmt;
+
             $aofCalc = $this->calculateAofBreakdown($checkInDate, $paxClass, $isClark);
-            $aofRegNonVat = $aofCalc['aof_reg_non_vat'];
-            $aofScNonVat  = $aofCalc['aof_sc_non_vat'];
-            $aofRegular   = $aofCalc['avi_regular'];
-            $aofSc        = $aofCalc['avi_sc'];
-            $aof          = ($hasAirSc && !$isEmployee) ? $aofSc : $aofRegular;
+            $newAofRegNonVat = $aofCalc['aof_reg_non_vat'];
+            $newAofScNonVat  = $aofCalc['aof_sc_non_vat'];
+            $newAofRegular   = $aofCalc['avi_regular'];
+            $newAofSc        = $aofCalc['avi_sc'];
+
+            if ($useLegacySetup) {
+                $aofRegNonVat = $oldAofRegNonVat;
+                $aofScNonVat  = $oldAofScNonVat;
+                $aofRegular   = $oldAofRegular;
+                $aofSc        = $oldAofSc;
+                $aof          = $oldAofRegular;
+            } else {
+                $aofRegNonVat = $newAofRegNonVat;
+                $aofScNonVat  = $newAofScNonVat;
+                $aofRegular   = $newAofRegular;
+                $aofSc        = $newAofSc;
+                $aof          = ($hasAirSc && !$isEmployee) ? $aofSc : $aofRegular;
+            }
         }
 
         // Environmental Fee
@@ -533,6 +602,29 @@ class RateCalculatorService
             'is_employee' => $isEmployee,
             'base_pax' => $basePax,
             'air_breakdown' => [
+                'can_use_legacy' => $canUseLegacy,
+                'is_legacy_setup' => $useLegacySetup,
+                'legacy_end_date' => $legacyCfg['end_date'] ?? '',
+                'new_mode' => [
+                    'air_regular' => $newAirRegular,
+                    'air_sc' => $newAirSc,
+                    'rt_reg_non_vat' => $newRtRegNonVat,
+                    'rt_sc_non_vat' => $newRtScNonVat,
+                    'avi_regular' => $newAofRegular,
+                    'avi_sc' => $newAofSc,
+                    'aof_reg_non_vat' => $newAofRegNonVat,
+                    'aof_sc_non_vat' => $newAofScNonVat,
+                ],
+                'old_mode' => [
+                    'air_regular' => $oldAirRegular,
+                    'air_sc' => $oldAirSc,
+                    'rt_reg_non_vat' => $oldRtRegNonVat,
+                    'rt_sc_non_vat' => $oldRtScNonVat,
+                    'avi_regular' => $oldAofRegular,
+                    'avi_sc' => $oldAofSc,
+                    'aof_reg_non_vat' => $oldAofRegNonVat,
+                    'aof_sc_non_vat' => $oldAofScNonVat,
+                ],
                 'arr_port' => $flightLegs['arr_port'],
                 'dep_port' => $flightLegs['dep_port'],
                 'has_arr_port' => $flightLegs['has_arr_port'],
@@ -736,6 +828,63 @@ class RateCalculatorService
         }
 
         return self::EXTRA_PERSON_CHARGE;
+    }
+
+    /**
+     * Determine if the Old Rate / Old AOF option is available (not yet past the stated cutoff End Date).
+     */
+    public function isLegacyOptionAvailable(?string $checkInDate = null): bool
+    {
+        $legacy = $this->settings['legacy_setup'] ?? [];
+        if (isset($legacy['enabled']) && empty($legacy['enabled'])) {
+            return false;
+        }
+        $endDate = trim((string) ($legacy['end_date'] ?? '2026-12-31'));
+        if ($endDate === '') {
+            return true;
+        }
+        $endTs = strtotime(substr($endDate, 0, 10) . ' 23:59:59');
+        if ($endTs === false) {
+            return true;
+        }
+        // Available while current date is not past the cutoff date, OR the reservation check-in date is on/before cutoff
+        if (time() <= $endTs) {
+            return true;
+        }
+        if ($checkInDate) {
+            $checkInTs = strtotime(substr(trim($checkInDate), 0, 10));
+            if ($checkInTs !== false && $checkInTs <= $endTs) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Calculate AOF using the old single-amount setup for reservations on or before the Legacy End Date.
+     */
+    private function calculateLegacyAof(?string $date): float
+    {
+        $legacy = $this->settings['legacy_setup'] ?? [];
+        $fallbackAof = (float) ($legacy['aof_amount'] ?? 2000);
+
+        $aofSettings = $this->settings['fees']['aof'] ?? [];
+        $activePeriods = $aofSettings['active_periods'] ?? [];
+        if ($date && !empty($activePeriods)) {
+            $currentDate = strtotime($date);
+            foreach ($activePeriods as $period) {
+                $start = !empty($period['start']) ? strtotime($period['start']) : null;
+                $end = !empty($period['end']) ? strtotime($period['end']) : null;
+                if ($start && $end && $currentDate >= $start && $currentDate <= $end) {
+                    if (isset($period['amount']) && !isset($period['guest_amount'])) {
+                        return (float) $period['amount'];
+                    }
+                    return $fallbackAof;
+                }
+            }
+        }
+
+        return $fallbackAof;
     }
 
     /**

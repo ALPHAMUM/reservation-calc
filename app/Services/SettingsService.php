@@ -11,6 +11,18 @@ class SettingsService
     public function getDefaultSettings(): array
     {
         return [
+            'legacy_setup' => [
+                'enabled' => true,
+                'end_date' => '2026-12-31',
+                'base_member' => 5600,
+                'base_guest' => 12320,
+                'base_employee' => 2800,
+                'use_promo' => false,
+                'promo_member' => 4200,
+                'promo_guest' => 6200,
+                'promo_employee' => 2800,
+                'aof_amount' => 2000,
+            ],
             'base_rates' => [
                 'member' => 10179,
                 'guest' => 13571,
@@ -53,7 +65,7 @@ class SettingsService
                 ],
             ],
             'promo_rates' => [
-                'active' => true,
+                'active' => false,
                 'member' => 4200,
                 'guest' => 6200,
                 'employee' => 2800,

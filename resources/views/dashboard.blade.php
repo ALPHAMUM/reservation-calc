@@ -737,6 +737,7 @@
             <input type="hidden" name="sc_override" id="scOverrideInput" value="{{ $scOverrideRaw ?? '' }}">
             <input type="hidden" name="sc_remove"   id="scRemoveInput"   value="{{ $scRemoveRaw ?? '' }}">
             <input type="hidden" name="sc_target"   id="scTargetInput"   value="{{ $scTargetRaw ?? '' }}">
+            <input type="hidden" name="rate_mode"   id="rateModeInput"   value="{{ request('rate_mode', 'new') }}">
             <!-- First Row: Show Selection and Actions -->
             <div style="display: flex; justify-content: space-between; align-items: flex-end; width: 100%; gap: 1rem;">
                 <div class="input-group" style="flex: 0 0 100px; min-width: 100px;">
@@ -878,9 +879,29 @@
                 $detMemNoClean = trim((string)$detMemberNo);
                 $detMemNoLower = strtolower($detMemNoClean);
                 $hasDetMemberNo = $detMemNoClean !== '' && !in_array($detMemNoLower, ['n/a', 'na', 'none', 'null', '0', 'false', 'no']);
+
+                $legacyCfgDet = $settings['legacy_setup'] ?? [];
+                $legacyEnabledDet = !isset($legacyCfgDet['enabled']) || !empty($legacyCfgDet['enabled']);
+                $legacyEndDet = trim((string)($legacyCfgDet['end_date'] ?? '2026-12-31'));
+                $canUseLegacyDet = false;
+                if ($property === 'island' && $legacyEnabledDet) {
+                    if ($legacyEndDet === '' || strtotime($legacyEndDet . ' 23:59:59') >= time()) {
+                        $canUseLegacyDet = true;
+                    } else {
+                        foreach ($reservations as $_rCheck) {
+                            $arrCheck = substr(trim((string)($_rCheck['arrdt'] ?? $_rCheck['arrDt'] ?? '')), 0, 10);
+                            if ($arrCheck && strtotime($arrCheck) <= strtotime($legacyEndDet . ' 23:59:59')) {
+                                $canUseLegacyDet = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                $activeRateModeDet = ($canUseLegacyDet && strtolower(request('rate_mode', 'new')) === 'old') ? 'old' : 'new';
             @endphp
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem;">
             @if($detMemberName || $detMemberNo || $detBookDate || $detContactNo)
-            <div style="margin-bottom: 1rem;">
+            <div>
                 @if($detMemberName)
                 <div style="font-size: 1.1rem; font-weight: 700; color: var(--text); letter-spacing: -0.01em; margin-bottom: 0.35rem;">
                     {{ $detMemberName }}
@@ -906,7 +927,22 @@
                     @endif
                 </div>
             </div>
+            @else
+            <div></div>
             @endif
+
+            @if($canUseLegacyDet)
+            <div style="display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(15, 23, 42, 0.75); border: 1px solid var(--border); padding: 0.35rem 0.5rem; border-radius: 0.75rem;">
+                <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); padding: 0 0.35rem;">Airfare &amp; AOF Setup:</span>
+                <button type="button" id="btnRateModeNew" onclick="window.switchRateSetupMode('new')" class="btn btn-sm" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; border-radius: 0.5rem; border: 1px solid {{ $activeRateModeDet === 'new' ? '#38bdf8' : 'transparent' }}; background: {{ $activeRateModeDet === 'new' ? 'rgba(56, 189, 248, 0.18)' : 'transparent' }}; color: {{ $activeRateModeDet === 'new' ? '#38bdf8' : 'var(--text-muted)' }};">
+                    ✈️ New Rate (Sectoral)
+                </button>
+                <button type="button" id="btnRateModeOld" onclick="window.switchRateSetupMode('old')" class="btn btn-sm" style="padding: 0.35rem 0.75rem; font-size: 0.78rem; font-weight: 600; border-radius: 0.5rem; border: 1px solid {{ $activeRateModeDet === 'old' ? '#fbbf24' : 'transparent' }}; background: {{ $activeRateModeDet === 'old' ? 'rgba(251, 191, 36, 0.18)' : 'transparent' }}; color: {{ $activeRateModeDet === 'old' ? '#fbbf24' : 'var(--text-muted)' }};" title="Available until cutoff date {{ $legacyEndDet }}">
+                    ⏮️ Old Rate &amp; Old AOF {{ $legacyEndDet ? '(≤ ' . $legacyEndDet . ')' : '' }}
+                </button>
+            </div>
+            @endif
+            </div>
             <div class="timeline-container">
                 <div class="timeline-scroll">
                     <table class="timeline-table">
@@ -1425,9 +1461,20 @@
                                     @endphp
 
                                     @if($property === 'island')
+                                    @php $isLegacyRow = !empty($airBreakRow['is_legacy_setup']); @endphp
                                     <td class="sectoral-pricing-cell" style="vertical-align: middle; padding: 0.45rem 0.65rem; min-width: 180px;">
-                                        @if($splitType === 'fvn' || (!$hasArrRow && !$hasDepRow) || $isInfant || $airVatRow <= 0)
-                                            {{-- Blank when both arrPort and depPort are empty or exempt --}}
+                                        @if($splitType === 'fvn' || $isInfant || $airVatRow <= 0 || (!$isLegacyRow && !$hasArrRow && !$hasDepRow))
+                                            {{-- Blank when both arrPort and depPort are empty (in new setup) or exempt --}}
+                                        @elseif($isLegacyRow)
+                                            <div style="display: flex; flex-direction: column; gap: 3px;">
+                                                <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
+                                                    <span class="sectoral-rt-val" style="font-weight: 700; font-size: 0.82rem; color: #fbbf24;">₱{{ number_format($airVatRow, 2) }}</span>
+                                                    <span class="sectoral-air-vat-val" style="font-size: 0.65rem; color: var(--text-muted);">{{ $isScAirRow ? 'VAT Exempt' : 'Non-VAT: ₱' . number_format($rtNonVatRow, 2) }}</span>
+                                                </div>
+                                                <div style="font-size: 0.64rem; color: #fde68a; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); padding: 1px 6px; border-radius: 4px; text-align: center;">
+                                                    Old Rate Setup (≤ {{ $airBreakRow['legacy_end_date'] ?? '' }})
+                                                </div>
+                                            </div>
                                         @else
                                             <div style="display: flex; flex-direction: column; gap: 3px;">
                                                 <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
@@ -2305,6 +2352,8 @@
             if (scRemove) params.append('sc_remove', scRemove);
             const scTarget = $('#scTargetInput').val() || '';
             if (scTarget) params.append('sc_target', scTarget);
+            const rateMode = $('#rateModeInput').val() || 'new';
+            if (rateMode && rateMode !== 'new') params.append('rate_mode', rateMode);
             
             if (Array.isArray(statusFilter)) {
                 statusFilter.forEach(s => params.append('status_filter[]', s));
@@ -2360,7 +2409,137 @@
             return new bootstrap.Tooltip(tooltipTriggerEl);
         });
 
-        // ── SC / PWD Option Modal Logic ──────────────────────────────────
+        function renderSectoralPricingCell(tr, res) {
+            const secCell = tr.find('.sectoral-pricing-cell');
+            if (!secCell.length || !res || !res.calculated_rates) return;
+            const splitType = tr.attr('data-split-type') || 'paid';
+            const cr = res.calculated_rates;
+            const ab = cr.air_breakdown || {};
+            const airVal = parseFloat(cr.air || 0);
+            const rtNonVat = parseFloat(ab.rt_fare_non_vat || 0);
+            const isScAir = !!ab.is_senior_pwd;
+            const isLegacy = !!ab.is_legacy_setup;
+            const hasArr = !!ab.has_arr_port;
+            const hasDep = !!ab.has_dep_port;
+
+            const age = res.age;
+            const gstType = String(res.gstType || '').toLowerCase();
+            const isInfant = gstType.includes('infant') || (age !== null && age !== undefined && age !== '' && parseInt(age, 10) >= 0 && parseInt(age, 10) <= 1);
+
+            if (splitType === 'fvn' || isInfant || airVal <= 0 || (!isLegacy && !hasArr && !hasDep)) {
+                secCell.html('');
+                return;
+            }
+
+            if (isLegacy) {
+                const endLbl = ab.legacy_end_date ? ` (≤ ${ab.legacy_end_date})` : '';
+                secCell.html(`
+                    <div style="display: flex; flex-direction: column; gap: 3px;">
+                        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
+                            <span class="sectoral-rt-val" style="font-weight: 700; font-size: 0.82rem; color: #fbbf24;">₱${airVal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span>
+                            <span class="sectoral-air-vat-val" style="font-size: 0.65rem; color: var(--text-muted);">${isScAir ? 'VAT Exempt' : ('Non-VAT: ₱' + rtNonVat.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}))}</span>
+                        </div>
+                        <div style="font-size: 0.64rem; color: #fde68a; background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.3); padding: 1px 6px; border-radius: 4px; text-align: center;">
+                            Old Rate Setup${endLbl}
+                        </div>
+                    </div>
+                `);
+                return;
+            }
+
+            const leg1Code = ab.leg1_code || 'MNL - BSI';
+            const leg2Code = ab.leg2_code || 'BSI - MNL';
+            const leg1Day = ab.leg1_day_type || 'WE';
+            const leg2Day = ab.leg2_day_type || 'WE';
+            const leg1Val = Math.round(parseFloat(ab.leg1_active || 0));
+            const leg2Val = Math.round(parseFloat(ab.leg2_active || 0));
+
+            let legsHtml = '';
+            if (hasArr) {
+                legsHtml += `
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.66rem; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); padding: 1px 6px; border-radius: 4px;">
+                        <span style="color: #bae6fd; font-weight: 600;">✈️ ${leg1Code} <span style="opacity: 0.7; font-weight: 400;">(${leg1Day})</span></span>
+                        <span class="sectoral-leg1-val" style="color: white; font-weight: 600;">₱${leg1Val.toLocaleString()}</span>
+                    </div>
+                `;
+            }
+            if (hasDep) {
+                legsHtml += `
+                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.66rem; background: rgba(129, 140, 248, 0.08); border: 1px solid rgba(129, 140, 248, 0.2); padding: 1px 6px; border-radius: 4px;">
+                        <span style="color: #c7d2fe; font-weight: 600;">✈️ ${leg2Code} <span style="opacity: 0.7; font-weight: 400;">(${leg2Day})</span></span>
+                        <span class="sectoral-leg2-val" style="color: white; font-weight: 600;">₱${leg2Val.toLocaleString()}</span>
+                    </div>
+                `;
+            }
+
+            secCell.html(`
+                <div style="display: flex; flex-direction: column; gap: 3px;">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 6px;">
+                        <span class="sectoral-rt-val" style="font-weight: 700; font-size: 0.82rem; color: #38bdf8;">₱${Math.round(airVal).toLocaleString()}</span>
+                        <span class="sectoral-air-vat-val" style="font-size: 0.65rem; color: var(--text-muted);">${isScAir ? 'VAT Exempt' : ('Non-VAT: ₱' + Math.round(rtNonVat).toLocaleString())}</span>
+                    </div>
+                    ${legsHtml}
+                </div>
+            `);
+        }
+
+        window.switchRateSetupMode = function(mode) {
+            const targetMode = (mode === 'old') ? 'old' : 'new';
+            $('#rateModeInput').val(targetMode);
+            updateLinks();
+
+            const btnNew = $('#btnRateModeNew');
+            const btnOld = $('#btnRateModeOld');
+            if (targetMode === 'old') {
+                btnOld.css({ border: '1px solid #fbbf24', background: 'rgba(251, 191, 36, 0.18)', color: '#fbbf24' });
+                btnNew.css({ border: '1px solid transparent', background: 'transparent', color: 'var(--text-muted)' });
+            } else {
+                btnNew.css({ border: '1px solid #38bdf8', background: 'rgba(56, 189, 248, 0.18)', color: '#38bdf8' });
+                btnOld.css({ border: '1px solid transparent', background: 'transparent', color: 'var(--text-muted)' });
+            }
+
+            if (!window.__resData) return;
+            $('.timeline-table tbody tr[data-res-idx]').each(function() {
+                const tr = $(this);
+                const idx = parseInt(tr.attr('data-res-idx'), 10);
+                const res = window.__resData[idx];
+                if (!res || !res.calculated_rates || !res.calculated_rates.air_breakdown) return;
+
+                const cr = res.calculated_rates;
+                const ab = cr.air_breakdown;
+                const modeData = (targetMode === 'old') ? ab.old_mode : ab.new_mode;
+                if (!modeData) return;
+
+                ab.is_legacy_setup = (targetMode === 'old');
+                cr.air_regular = parseFloat(modeData.air_regular || 0);
+                cr.air_sc      = parseFloat(modeData.air_sc || 0);
+                cr.avi_regular = parseFloat(modeData.avi_regular || 0);
+                cr.avi_sc      = parseFloat(modeData.avi_sc || 0);
+                ab.rt_fare_reg_non_vat = parseFloat(modeData.rt_reg_non_vat || 0);
+                ab.rt_fare_sc_non_vat  = parseFloat(modeData.rt_sc_non_vat || 0);
+                ab.aof_reg_non_vat     = parseFloat(modeData.aof_reg_non_vat || 0);
+                ab.aof_sc_non_vat      = parseFloat(modeData.aof_sc_non_vat || 0);
+
+                const isScAirActive = !!ab.is_senior_pwd && !res.is_employee;
+                cr.air = isScAirActive ? cr.air_sc : cr.air_regular;
+                cr.avi = isScAirActive ? cr.avi_sc : cr.avi_regular;
+
+                ab.rt_fare_non_vat = isScAirActive ? ab.rt_fare_sc_non_vat : ab.rt_fare_reg_non_vat;
+                ab.aof_non_vat     = isScAirActive ? ab.aof_sc_non_vat : ab.aof_reg_non_vat;
+                ab.non_vat_total   = Math.round((ab.rt_fare_non_vat + ab.aof_non_vat) * 100) / 100;
+                ab.fare_with_vat   = Math.round(((parseFloat(cr.air) || 0) + (parseFloat(cr.avi) || 0)) * 100) / 100;
+                ab.vat             = isScAirActive ? 0 : Math.round((ab.fare_with_vat - ab.non_vat_total) * 100) / 100;
+
+                const newBaseFees = (parseFloat(cr.air) || 0)
+                    + (parseFloat(cr.han) || 0)
+                    + (parseFloat(cr.avi) || 0)
+                    + (parseFloat(cr.env) || 0);
+                tr.find('.total-val').data('base-fees', newBaseFees).attr('data-base-fees', newBaseFees);
+
+                renderSectoralPricingCell(tr, res);
+                recalculateRow(tr);
+            });
+        };
         let currentScTargetBtn = null;
 
         function configureScModalOptions(property, isFvn) {
@@ -2535,13 +2714,7 @@
                         ab.fare_with_vat = Math.round(((parseFloat(res.calculated_rates.air) || 0) + (parseFloat(res.calculated_rates.avi) || 0)) * 100) / 100;
                         ab.vat = isScAirActive ? 0 : Math.round((ab.fare_with_vat - ab.non_vat_total) * 100) / 100;
 
-                        const secCell = tr.find('.sectoral-pricing-cell');
-                        if (secCell.length) {
-                            secCell.find('.sectoral-rt-val').text('₱' + Math.round(parseFloat(res.calculated_rates.air) || 0).toLocaleString());
-                            secCell.find('.sectoral-air-vat-val').text(isScAirActive ? 'VAT Exempt' : ('Non-VAT: ₱' + Math.round(ab.rt_fare_non_vat).toLocaleString()));
-                            secCell.find('.sectoral-leg1-val').text('₱' + Math.round(ab.leg1_active).toLocaleString());
-                            secCell.find('.sectoral-leg2-val').text('₱' + Math.round(ab.leg2_active).toLocaleString());
-                        }
+                        renderSectoralPricingCell(tr, res);
                     }
 
                     const newBaseFees = (parseFloat(res.calculated_rates.air) || 0)
@@ -3060,9 +3233,10 @@
                 ];
 
                 let hasFees = false;
+                const isLegacySetup = ab ? !!ab.is_legacy_setup : false;
                 const hasArrPort = ab ? !!ab.has_arr_port : false;
                 const hasDepPort = ab ? !!ab.has_dep_port : false;
-                if (property === 'island' && ab && (hasArrPort || hasDepPort) && parseFloat(fees.air || 0) > 0) {
+                if (property === 'island' && ab && !isLegacySetup && (hasArrPort || hasDepPort) && parseFloat(fees.air || 0) > 0) {
                     html += `<tr><td colspan="5" style="padding: 0.85rem 0.5rem 0.4rem 0.5rem; color: ${mutedColor}; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: none;">Additional Fees</td></tr>`;
                     hasFees = true;
 

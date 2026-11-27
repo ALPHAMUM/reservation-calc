@@ -135,6 +135,21 @@ class SettingsController extends Controller
         }
 
         // Default: Balesin Island
+        // Update Legacy / Old Rate & Old AOF Setup (Before Stated End Date)
+        $legacyInput = $input['legacy_setup'] ?? [];
+        $settings['legacy_setup'] = [
+            'enabled' => isset($legacyInput['enabled']),
+            'end_date' => trim((string)($legacyInput['end_date'] ?? ($settings['legacy_setup']['end_date'] ?? '2026-12-31'))),
+            'base_member' => (float)($legacyInput['base_member'] ?? ($settings['legacy_setup']['base_member'] ?? 5600)),
+            'base_guest' => (float)($legacyInput['base_guest'] ?? ($settings['legacy_setup']['base_guest'] ?? 12320)),
+            'base_employee' => (float)($legacyInput['base_employee'] ?? ($settings['legacy_setup']['base_employee'] ?? 2800)),
+            'use_promo' => isset($legacyInput['use_promo']),
+            'promo_member' => (float)($legacyInput['promo_member'] ?? ($settings['legacy_setup']['promo_member'] ?? 4200)),
+            'promo_guest' => (float)($legacyInput['promo_guest'] ?? ($settings['legacy_setup']['promo_guest'] ?? 6200)),
+            'promo_employee' => (float)($legacyInput['promo_employee'] ?? ($settings['legacy_setup']['promo_employee'] ?? 2800)),
+            'aof_amount' => (float)($legacyInput['aof_amount'] ?? ($settings['legacy_setup']['aof_amount'] ?? 2000)),
+        ];
+
         // Update Base Rates (rounded whole numbers)
         $settings['base_rates']['member'] = (int) round((float)($input['base_rates']['member'] ?? $settings['base_rates']['member'] ?? 10179));
         $settings['base_rates']['guest'] = (int) round((float)($input['base_rates']['guest'] ?? $settings['base_rates']['guest'] ?? 13571));

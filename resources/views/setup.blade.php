@@ -342,6 +342,91 @@
             @csrf
             <input type="hidden" name="property" value="island">
 
+            <!-- Old Rate, Old AOF & Old Setup (Legacy Cutoff Before Stated End Date) -->
+            @php
+                $legacySetup = $settings['legacy_setup'] ?? [];
+                $legacyEnabled = isset($legacySetup['enabled']) ? !empty($legacySetup['enabled']) : true;
+                $legacyEndDate = $legacySetup['end_date'] ?? '2026-12-31';
+                $legacyBaseMember = $legacySetup['base_member'] ?? 5600;
+                $legacyBaseGuest = $legacySetup['base_guest'] ?? 12320;
+                $legacyBaseEmployee = $legacySetup['base_employee'] ?? 2800;
+                $legacyUsePromo = isset($legacySetup['use_promo']) ? !empty($legacySetup['use_promo']) : false;
+                $legacyPromoMember = $legacySetup['promo_member'] ?? 4200;
+                $legacyPromoGuest = $legacySetup['promo_guest'] ?? 6200;
+                $legacyPromoEmployee = $legacySetup['promo_employee'] ?? 2800;
+                $legacyAofAmount = $legacySetup['aof_amount'] ?? 2000;
+            @endphp
+            <div class="setup-section" style="border: 1px solid rgba(251, 191, 36, 0.35); background: linear-gradient(180deg, rgba(251, 191, 36, 0.05), var(--card-bg));">
+                <div class="info-btn" onclick="toggleHelp('help-legacy')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+                </div>
+                <h3 class="setup-title" style="color: #fbbf24; border-bottom-color: rgba(251, 191, 36, 0.25);">
+                    Old Rate, Old AOF &amp; Old Setup (Before Stated End Date)
+                </h3>
+                <div id="help-legacy" class="help-box">
+                    <span class="help-close" onclick="toggleHelp('help-legacy')">&times;</span>
+                    <strong>Old Rate, Old AOF &amp; Old Setup</strong>
+                    <div>When enabled, reservations with an arrival date <strong>on or before the Stated End Date</strong> will automatically use the historical Old Airfare Rates, Old Promo Rates, and Old Fixed AOF setup instead of the new Sectoral Airfare &amp; Tiered AOF rules.</div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.28); border-radius: 0.75rem; padding: 0.9rem 1.15rem; margin-bottom: 1.25rem;">
+                    <div class="checkbox-wrap" style="margin-bottom: 0;">
+                        <input type="checkbox" id="legacy_setup_enabled" name="legacy_setup[enabled]" {{ $legacyEnabled ? 'checked' : '' }} onchange="document.getElementById('legacy-setup-fields').style.opacity = this.checked ? '1' : '0.45';">
+                        <label for="legacy_setup_enabled" class="form-label" style="margin: 0; color: #fef3c7; font-weight: 600; font-size: 0.95rem; cursor: pointer;">
+                            Use Old Rate, Old AOF &amp; Old Setup for reservations on or before the Stated End Date
+                        </label>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 0.65rem;">
+                        <label for="legacy_end_date" class="form-label" style="margin: 0; color: #fde68a; font-weight: 600; white-space: nowrap;">Stated End Date (Cutoff):</label>
+                        <input type="date" id="legacy_end_date" name="legacy_setup[end_date]" class="form-control" style="width: 175px; border-color: rgba(251, 191, 36, 0.5); font-weight: 600;" value="{{ $legacyEndDate }}">
+                    </div>
+                </div>
+
+                <div id="legacy-setup-fields" style="transition: opacity 0.2s; opacity: {{ $legacyEnabled ? '1' : '0.45' }};">
+                    <div class="grid-4" style="margin-bottom: 0.5rem;">
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label class="form-label">Old Base Airfare — Member (₱)</label>
+                            <input type="number" step="0.01" name="legacy_setup[base_member]" class="form-control" value="{{ $legacyBaseMember }}">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label class="form-label">Old Base Airfare — Guest (₱)</label>
+                            <input type="number" step="0.01" name="legacy_setup[base_guest]" class="form-control" value="{{ $legacyBaseGuest }}">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label class="form-label">Old Base Airfare — Employee (₱)</label>
+                            <input type="number" step="0.01" name="legacy_setup[base_employee]" class="form-control" value="{{ $legacyBaseEmployee }}">
+                        </div>
+                        <div class="form-group" style="margin-bottom: 1rem;">
+                            <label class="form-label" style="color: #fde68a;">Old Fixed AOF Amount (₱)</label>
+                            <input type="number" step="0.01" name="legacy_setup[aof_amount]" class="form-control" value="{{ $legacyAofAmount }}">
+                        </div>
+                    </div>
+
+                    <div style="background: rgba(15, 23, 42, 0.45); border: 1px solid var(--border); border-radius: 0.75rem; padding: 0.9rem 1.1rem;">
+                        <div class="checkbox-wrap" style="margin-bottom: 0.85rem;">
+                            <input type="checkbox" id="legacy_use_promo" name="legacy_setup[use_promo]" {{ $legacyUsePromo ? 'checked' : '' }}>
+                            <label for="legacy_use_promo" class="form-label" style="margin: 0; color: #e2e8f0; font-weight: 500; cursor: pointer;">
+                                Apply Old Promo Airfare Rates on non-Peak dates before the Stated End Date (reverts to Old Base Airfare during Peak Periods)
+                            </label>
+                        </div>
+                        <div class="grid-3">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Old Promo — Member (₱)</label>
+                                <input type="number" step="0.01" name="legacy_setup[promo_member]" class="form-control" value="{{ $legacyPromoMember }}">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Old Promo — Guest (₱)</label>
+                                <input type="number" step="0.01" name="legacy_setup[promo_guest]" class="form-control" value="{{ $legacyPromoGuest }}">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Old Promo — Employee (₱)</label>
+                                <input type="number" step="0.01" name="legacy_setup[promo_employee]" class="form-control" value="{{ $legacyPromoEmployee }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Base Airfare & Sectoral Price Rates -->
             <div class="setup-section">
                 <div class="info-btn" onclick="toggleHelp('help-base')">
