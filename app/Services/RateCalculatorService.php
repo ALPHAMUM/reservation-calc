@@ -1026,7 +1026,9 @@ class RateCalculatorService
 
         $effectiveClass = ($passengerClass === 'others') ? 'member' : $passengerClass;
         $weekdayExtraEnabled = (bool) ($baseRates['weekday_extra_discount_enabled'] ?? true);
-        $weekdayExtraPercent = (float) ($baseRates['weekday_extra_discount_percent'] ?? 10);
+        $weekdayExtraFallback = (float) ($baseRates['weekday_extra_discount_percent'] ?? 10);
+        $weekdayExtraMemberPercent = (float) ($baseRates['weekday_extra_member_discount_percent'] ?? $weekdayExtraFallback);
+        $weekdayExtraGuestPercent = (float) ($baseRates['weekday_extra_guest_discount_percent'] ?? $weekdayExtraFallback);
         $guestDiscPercent = (float) ($baseRates['guest_discount_percent'] ?? 20);
         $memberDiscPercent = (float) ($baseRates['member_discount_percent'] ?? 40);
 
@@ -1089,7 +1091,7 @@ class RateCalculatorService
             return false;
         };
 
-        $resolveLegMeta = function (?string $dateStr) use ($effectiveClass, $guestDiscPercent, $memberDiscPercent, $weekdayExtraEnabled, $weekdayExtraPercent, $isPeak, $isDateInPeak): array {
+        $resolveLegMeta = function (?string $dateStr) use ($effectiveClass, $guestDiscPercent, $memberDiscPercent, $weekdayExtraEnabled, $weekdayExtraMemberPercent, $weekdayExtraGuestPercent, $isPeak, $isDateInPeak): array {
             $legPeak = $isPeak || $isDateInPeak($dateStr);
             $isWeekday = false;
             if ($dateStr && !$legPeak) {
@@ -1103,7 +1105,7 @@ class RateCalculatorService
 
             $disc = ($effectiveClass === 'member') ? $memberDiscPercent : (($effectiveClass === 'public') ? 0.0 : $guestDiscPercent);
             if (!$legPeak && $weekdayExtraEnabled && $isWeekday && $effectiveClass !== 'public') {
-                $disc += $weekdayExtraPercent;
+                $disc += ($effectiveClass === 'member') ? $weekdayExtraMemberPercent : $weekdayExtraGuestPercent;
             }
             return [
                 'day_type'     => $legPeak ? 'PEAK' : ($isWeekday ? 'WD' : 'WE'),

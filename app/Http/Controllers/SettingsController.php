@@ -157,7 +157,12 @@ class SettingsController extends Controller
         $settings['base_rates']['guest_discount_percent'] = (float)($input['base_rates']['guest_discount_percent'] ?? $settings['base_rates']['guest_discount_percent'] ?? 20);
         $settings['base_rates']['member_discount_percent'] = (float)($input['base_rates']['member_discount_percent'] ?? $settings['base_rates']['member_discount_percent'] ?? 40);
         $settings['base_rates']['weekday_extra_discount_enabled'] = isset($input['base_rates']['weekday_extra_discount_enabled']);
-        $settings['base_rates']['weekday_extra_discount_percent'] = (float)($input['base_rates']['weekday_extra_discount_percent'] ?? $settings['base_rates']['weekday_extra_discount_percent'] ?? 10);
+        $legacyWeekdayExtra = (float)($settings['base_rates']['weekday_extra_discount_percent'] ?? 10);
+        $weekdayExtraMember = (float)($input['base_rates']['weekday_extra_member_discount_percent'] ?? $settings['base_rates']['weekday_extra_member_discount_percent'] ?? $legacyWeekdayExtra);
+        $weekdayExtraGuest = (float)($input['base_rates']['weekday_extra_guest_discount_percent'] ?? $settings['base_rates']['weekday_extra_guest_discount_percent'] ?? $legacyWeekdayExtra);
+        $settings['base_rates']['weekday_extra_member_discount_percent'] = $weekdayExtraMember;
+        $settings['base_rates']['weekday_extra_guest_discount_percent'] = $weekdayExtraGuest;
+        $settings['base_rates']['weekday_extra_discount_percent'] = $weekdayExtraGuest;
 
         // Default Sectoral Destinations
         $settings['sectoral_destinations'] = [

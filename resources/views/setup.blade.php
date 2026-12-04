@@ -459,7 +459,9 @@
                     $guestDiscPct = $settings['base_rates']['guest_discount_percent'] ?? 20;
                     $memberDiscPct = $settings['base_rates']['member_discount_percent'] ?? 40;
                     $weekdayExtraEnabled = $settings['base_rates']['weekday_extra_discount_enabled'] ?? true;
-                    $weekdayExtraPct = $settings['base_rates']['weekday_extra_discount_percent'] ?? 10;
+                    $weekdayExtraFallback = $settings['base_rates']['weekday_extra_discount_percent'] ?? 10;
+                    $weekdayExtraMemberPct = $settings['base_rates']['weekday_extra_member_discount_percent'] ?? $weekdayExtraFallback;
+                    $weekdayExtraGuestPct = $settings['base_rates']['weekday_extra_guest_discount_percent'] ?? $weekdayExtraFallback;
                 @endphp
 
                 <div class="grid-3" style="margin-bottom: 0.25rem;">
@@ -491,13 +493,20 @@
                 <div style="display: flex; flex-direction: column; gap: 0.65rem; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 0.75rem; padding: 0.9rem 1.1rem; margin-bottom: 1.5rem;">
                     <div class="checkbox-wrap" style="margin-bottom: 0; flex-wrap: wrap;">
                         <input type="checkbox" id="weekday_extra_discount_enabled" name="base_rates[weekday_extra_discount_enabled]" {{ $weekdayExtraEnabled ? 'checked' : '' }} onchange="recalculateAllSectoralRates()">
-                        <label for="weekday_extra_discount_enabled" class="form-label" style="margin:0; color: #e2e8f0; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.35rem;">
-                            <span>Allow additional</span>
-                            <span style="display: inline-flex; align-items: center; gap: 0.2rem;">
-                                <input type="number" step="0.01" min="0" max="100" id="weekday_extra_pct_input" name="base_rates[weekday_extra_discount_percent]" class="form-control" value="{{ $weekdayExtraPct }}" oninput="recalculateAllSectoralRates()" onclick="event.stopPropagation();" style="width: 78px; padding: 0.2rem 0.45rem; font-size: 0.875rem; font-weight: 700; text-align: center; border-color: rgba(99, 102, 241, 0.55); background: rgba(15, 23, 42, 0.75);">
+                        <label for="weekday_extra_discount_enabled" class="form-label" style="margin:0; color: #e2e8f0; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.45rem;">
+                            <span>Allow additional Weekday discount (<strong>Mon to Thu</strong>; Weekend is <strong>Fri to Sun</strong>):</span>
+                            <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #c7d2fe;">
+                                <strong>Member</strong>
+                                <input type="number" step="0.01" min="0" max="100" id="weekday_extra_member_pct_input" name="base_rates[weekday_extra_member_discount_percent]" class="form-control" value="{{ $weekdayExtraMemberPct }}" oninput="recalculateAllSectoralRates()" onclick="event.stopPropagation();" style="width: 74px; padding: 0.2rem 0.4rem; font-size: 0.85rem; font-weight: 700; text-align: center; border-color: rgba(129, 140, 248, 0.55); background: rgba(15, 23, 42, 0.75);">
                                 <strong>%</strong>
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">(+<span id="lbl-member-disc">{{ $memberDiscPct }}</span>% base)</span>
                             </span>
-                            <span>discount for Weekdays (<strong>Mon to Thu</strong>; Weekend is <strong>Fri to Sun</strong>) on top of the <span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% (Guest) and <span id="lbl-member-disc">{{ $memberDiscPct }}</span>% (Member)</span>
+                            <span style="display: inline-flex; align-items: center; gap: 0.25rem; color: #e9d5ff;">
+                                <strong>Guest</strong>
+                                <input type="number" step="0.01" min="0" max="100" id="weekday_extra_guest_pct_input" name="base_rates[weekday_extra_guest_discount_percent]" class="form-control" value="{{ $weekdayExtraGuestPct }}" oninput="recalculateAllSectoralRates()" onclick="event.stopPropagation();" style="width: 74px; padding: 0.2rem 0.4rem; font-size: 0.85rem; font-weight: 700; text-align: center; border-color: rgba(192, 132, 252, 0.55); background: rgba(15, 23, 42, 0.75);">
+                                <strong>%</strong>
+                                <span style="font-size: 0.8rem; color: var(--text-muted);">(+<span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% base)</span>
+                            </span>
                         </label>
                     </div>
                     <div class="checkbox-wrap" style="margin-bottom: 0;">
@@ -567,13 +576,13 @@
                                         <td style="padding: 0.25rem 0.5rem; vertical-align: top;">
                                             <input type="number" step="1" name="sectoral_rates[guest_base_rate][]" class="form-control js-guest-base-input" placeholder="0" value="{{ $guestVal }}" oninput="updateSectoralSummaryMatrix()">
                                             <div class="js-weekday-guest-hint" style="font-size: 0.74rem; color: #a7f3d0; margin-top: 0.25rem; {{ $weekdayExtraEnabled ? '' : 'display:none;' }}">
-                                                Weekday ({{ $guestDiscPct + $weekdayExtraPct }}%): ₱<span class="js-weekday-guest-val">{{ number_format(round($airBaseVal * (1 - (($guestDiscPct + $weekdayExtraPct) / 100))), 0) }}</span>
+                                                Weekday ({{ $guestDiscPct + $weekdayExtraGuestPct }}%): ₱<span class="js-weekday-guest-val">{{ number_format(round($airBaseVal * (1 - (($guestDiscPct + $weekdayExtraGuestPct) / 100))), 0) }}</span>
                                             </div>
                                         </td>
                                         <td style="padding: 0.25rem 0.5rem; vertical-align: top;">
                                             <input type="number" step="1" name="sectoral_rates[member_base_rate][]" class="form-control js-member-base-input" placeholder="0" value="{{ $memberVal }}" oninput="updateSectoralSummaryMatrix()">
                                             <div class="js-weekday-member-hint" style="font-size: 0.74rem; color: #a7f3d0; margin-top: 0.25rem; {{ $weekdayExtraEnabled ? '' : 'display:none;' }}">
-                                                Weekday ({{ $memberDiscPct + $weekdayExtraPct }}%): ₱<span class="js-weekday-member-val">{{ number_format(round($airBaseVal * (1 - (($memberDiscPct + $weekdayExtraPct) / 100))), 0) }}</span>
+                                                Weekday ({{ $memberDiscPct + $weekdayExtraMemberPct }}%): ₱<span class="js-weekday-member-val">{{ number_format(round($airBaseVal * (1 - (($memberDiscPct + $weekdayExtraMemberPct) / 100))), 0) }}</span>
                                             </div>
                                         </td>
                                         <td style="padding: 0.25rem 0.4rem; text-align: center; vertical-align: top;">
@@ -647,7 +656,7 @@
                                 </tr>
                                 <tr class="js-weekday-matrix-row" style="background: rgba(16, 185, 129, 0.06); border-bottom: 1px solid rgba(255,255,255,0.06); {{ $weekdayExtraEnabled ? '' : 'display:none;' }}">
                                     <td style="padding: 0.5rem 0.75rem; text-align: left; font-weight: 500; color: #6ee7b7; border-right: 1px solid var(--border);">Guest (Weekday: Mo–Th)</td>
-                                    <td style="padding: 0.5rem 0.6rem; color: #6ee7b7; border-right: 1px solid var(--border);"><span id="mx-wk-guest-pct">{{ $guestDiscPct + $weekdayExtraPct }}</span>%</td>
+                                    <td style="padding: 0.5rem 0.6rem; color: #6ee7b7; border-right: 1px solid var(--border);"><span id="mx-wk-guest-pct">{{ $guestDiscPct + $weekdayExtraGuestPct }}</span>%</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-guest-mnl-bsi">5,937</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-guest-bsi-mnl">5,937</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-guest-crk-bsi">5,312</td>
@@ -657,7 +666,7 @@
                                 </tr>
                                 <tr class="js-weekday-matrix-row" style="background: rgba(16, 185, 129, 0.06); border-bottom: 1px solid rgba(255,255,255,0.06); {{ $weekdayExtraEnabled ? '' : 'display:none;' }}">
                                     <td style="padding: 0.5rem 0.75rem; text-align: left; font-weight: 500; color: #6ee7b7; border-right: 1px solid var(--border);">Member (Weekday: Mo–Th)</td>
-                                    <td style="padding: 0.5rem 0.6rem; color: #6ee7b7; border-right: 1px solid var(--border);"><span id="mx-wk-member-pct">{{ $memberDiscPct + $weekdayExtraPct }}</span>%</td>
+                                    <td style="padding: 0.5rem 0.6rem; color: #6ee7b7; border-right: 1px solid var(--border);"><span id="mx-wk-member-pct">{{ $memberDiscPct + $weekdayExtraMemberPct }}</span>%</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-member-mnl-bsi">4,241</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-member-bsi-mnl">4,241</td>
                                     <td style="padding: 0.5rem; color: #a7f3d0;" id="mx-wk-member-crk-bsi">3,795</td>
@@ -1685,15 +1694,17 @@
         const guestDisc = parseFloat(document.getElementById('guest_disc_pct_input')?.value ?? 20) || 0;
         const memberDisc = parseFloat(document.getElementById('member_disc_pct_input')?.value ?? 40) || 0;
         const weekdayEnabled = !!document.getElementById('weekday_extra_discount_enabled')?.checked;
-        const rawWeekdayExtra = parseFloat(document.getElementById('weekday_extra_pct_input')?.value);
-        const weekdayExtra = isNaN(rawWeekdayExtra) ? 0 : rawWeekdayExtra;
-        return { guestDisc, memberDisc, weekdayEnabled, weekdayExtra };
+        const rawWkMember = parseFloat(document.getElementById('weekday_extra_member_pct_input')?.value);
+        const rawWkGuest = parseFloat(document.getElementById('weekday_extra_guest_pct_input')?.value);
+        const weekdayExtraMember = isNaN(rawWkMember) ? 0 : rawWkMember;
+        const weekdayExtraGuest = isNaN(rawWkGuest) ? 0 : rawWkGuest;
+        return { guestDisc, memberDisc, weekdayEnabled, weekdayExtraMember, weekdayExtraGuest };
     }
 
     function recalculateSectoralRow(baseInput) {
         const tr = baseInput.closest('tr');
         if (!tr) return;
-        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtra } = getSectoralDiscounts();
+        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtraMember, weekdayExtraGuest } = getSectoralDiscounts();
         const baseVal = Math.round(parseFloat(baseInput.value) || 0);
 
         const guestInput = tr.querySelector('.js-guest-base-input');
@@ -1706,26 +1717,26 @@
         const wkMemberHint = tr.querySelector('.js-weekday-member-hint');
         if (wkGuestHint) {
             wkGuestHint.style.display = weekdayEnabled ? '' : 'none';
-            wkGuestHint.innerHTML = `Weekday (${guestDisc + weekdayExtra}%): ₱<span class="js-weekday-guest-val">${fmt0(baseVal * (1 - (guestDisc + weekdayExtra) / 100))}</span>`;
+            wkGuestHint.innerHTML = `Weekday (${guestDisc + weekdayExtraGuest}%): ₱<span class="js-weekday-guest-val">${fmt0(baseVal * (1 - (guestDisc + weekdayExtraGuest) / 100))}</span>`;
         }
         if (wkMemberHint) {
             wkMemberHint.style.display = weekdayEnabled ? '' : 'none';
-            wkMemberHint.innerHTML = `Weekday (${memberDisc + weekdayExtra}%): ₱<span class="js-weekday-member-val">${fmt0(baseVal * (1 - (memberDisc + weekdayExtra) / 100))}</span>`;
+            wkMemberHint.innerHTML = `Weekday (${memberDisc + weekdayExtraMember}%): ₱<span class="js-weekday-member-val">${fmt0(baseVal * (1 - (memberDisc + weekdayExtraMember) / 100))}</span>`;
         }
 
         updateSectoralSummaryMatrix();
     }
 
     function recalculateAllSectoralRates() {
-        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtra } = getSectoralDiscounts();
+        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtraMember, weekdayExtraGuest } = getSectoralDiscounts();
 
         document.querySelectorAll('.js-guest-disc-label, #lbl-guest-disc').forEach(el => el.textContent = guestDisc);
         document.querySelectorAll('.js-member-disc-label, #lbl-member-disc').forEach(el => el.textContent = memberDisc);
 
         const wkGuestPctEl = document.getElementById('mx-wk-guest-pct');
         const wkMemberPctEl = document.getElementById('mx-wk-member-pct');
-        if (wkGuestPctEl) wkGuestPctEl.textContent = guestDisc + weekdayExtra;
-        if (wkMemberPctEl) wkMemberPctEl.textContent = memberDisc + weekdayExtra;
+        if (wkGuestPctEl) wkGuestPctEl.textContent = guestDisc + weekdayExtraGuest;
+        if (wkMemberPctEl) wkMemberPctEl.textContent = memberDisc + weekdayExtraMember;
 
         document.querySelectorAll('.js-weekday-matrix-row').forEach(row => {
             row.style.display = weekdayEnabled ? '' : 'none';
@@ -1737,7 +1748,7 @@
     }
 
     function updateSectoralSummaryMatrix() {
-        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtra } = getSectoralDiscounts();
+        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtraMember, weekdayExtraGuest } = getSectoralDiscounts();
         const routeData = {
             'manila - balesin': { base: 8482, guest: 6786, member: 5089 },
             'balesin - manila': { base: 8482, guest: 6786, member: 5089 },
@@ -1818,8 +1829,8 @@
         setRtCellExact('mx-member-rt-mnl', memberRtMnlRaw);
         setRtCellExact('mx-member-rt-crk', memberRtCrkRaw);
 
-        const wkGuestFactor = 1 - ((guestDisc + weekdayExtra) / 100);
-        const wkMemberFactor = 1 - ((memberDisc + weekdayExtra) / 100);
+        const wkGuestFactor = 1 - ((guestDisc + weekdayExtraGuest) / 100);
+        const wkMemberFactor = 1 - ((memberDisc + weekdayExtraMember) / 100);
 
         const wkGuestMnlBsi = Math.round(mnlBsiExact * wkGuestFactor);
         const wkGuestBsiMnl = Math.round(bsiMnlExact * wkGuestFactor);
@@ -1875,7 +1886,7 @@
         });
         optionsHtml += `<option value="__custom__">✏️ Custom...</option>`;
         const defaultVal = presets[0];
-        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtra } = getSectoralDiscounts();
+        const { guestDisc, memberDisc, weekdayEnabled, weekdayExtraMember, weekdayExtraGuest } = getSectoralDiscounts();
         const defaultBase = 8482;
         const defaultGuest = Math.round(defaultBase * (1 - guestDisc / 100));
         const defaultMember = Math.round(defaultBase * (1 - memberDisc / 100));
@@ -1907,13 +1918,13 @@
             <td style="padding: 0.25rem 0.5rem; vertical-align: top;">
                 <input type="number" step="1" name="sectoral_rates[guest_base_rate][]" class="form-control js-guest-base-input" placeholder="0" value="${defaultGuest}" oninput="updateSectoralSummaryMatrix()">
                 <div class="js-weekday-guest-hint" style="font-size: 0.74rem; color: #a7f3d0; margin-top: 0.25rem; ${weekdayEnabled ? '' : 'display:none;'}">
-                    Weekday (${guestDisc + weekdayExtra}%): ₱<span class="js-weekday-guest-val">${fmt0(defaultBase * (1 - (guestDisc + weekdayExtra) / 100))}</span>
+                    Weekday (${guestDisc + weekdayExtraGuest}%): ₱<span class="js-weekday-guest-val">${fmt0(defaultBase * (1 - (guestDisc + weekdayExtraGuest) / 100))}</span>
                 </div>
             </td>
             <td style="padding: 0.25rem 0.5rem; vertical-align: top;">
                 <input type="number" step="1" name="sectoral_rates[member_base_rate][]" class="form-control js-member-base-input" placeholder="0" value="${defaultMember}" oninput="updateSectoralSummaryMatrix()">
                 <div class="js-weekday-member-hint" style="font-size: 0.74rem; color: #a7f3d0; margin-top: 0.25rem; ${weekdayEnabled ? '' : 'display:none;'}">
-                    Weekday (${memberDisc + weekdayExtra}%): ₱<span class="js-weekday-member-val">${fmt0(defaultBase * (1 - (memberDisc + weekdayExtra) / 100))}</span>
+                    Weekday (${memberDisc + weekdayExtraMember}%): ₱<span class="js-weekday-member-val">${fmt0(defaultBase * (1 - (memberDisc + weekdayExtraMember) / 100))}</span>
                 </div>
             </td>
             <td style="padding: 0.25rem 0.4rem; text-align: center; vertical-align: top;">

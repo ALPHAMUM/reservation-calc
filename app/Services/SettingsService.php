@@ -31,6 +31,8 @@ class SettingsService
                 'member_discount_percent' => 40,
                 'weekday_extra_discount_enabled' => true,
                 'weekday_extra_discount_percent' => 10,
+                'weekday_extra_member_discount_percent' => 10,
+                'weekday_extra_guest_discount_percent' => 10,
             ],
             'sectoral_destinations' => [
                 'Manila - Balesin',
