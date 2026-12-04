@@ -1096,8 +1096,8 @@ class RateCalculatorService
                 $ts = strtotime($dateStr);
                 if ($ts !== false) {
                     $dayNum = (int) date('N', $ts); // 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat, 7=Sun
-                    // Weekday is Sun to Thu (7, 1, 2, 3, 4); Weekend is Fri to Sat (5, 6)
-                    $isWeekday = in_array($dayNum, [7, 1, 2, 3, 4], true);
+                    // Weekday is Mon to Thu (1, 2, 3, 4); Weekend is Fri to Sun (5, 6, 7)
+                    $isWeekday = in_array($dayNum, [1, 2, 3, 4], true);
                 }
             }
 

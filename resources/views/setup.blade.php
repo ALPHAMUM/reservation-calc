@@ -436,7 +436,7 @@
                 <div id="help-base" class="help-box">
                     <span class="help-close" onclick="toggleHelp('help-base')">&times;</span>
                     <strong>Base Airfare & Sectoral Rates</strong>
-                    <div>Configure the standard year-round airfare rates, Guest (20%) and Member (40%) discounts, optional +10% weekday discount (Sun–Thu), and route-specific sectoral base rates.</div>
+                    <div>Configure the standard year-round airfare rates, Guest (20%) and Member (40%) discounts, optional weekday discount (Mon to Thu; Weekend is Fri to Sun), and route-specific sectoral base rates.</div>
                 </div>
 
                 @php
@@ -497,7 +497,7 @@
                                 <input type="number" step="0.01" min="0" max="100" id="weekday_extra_pct_input" name="base_rates[weekday_extra_discount_percent]" class="form-control" value="{{ $weekdayExtraPct }}" oninput="recalculateAllSectoralRates()" onclick="event.stopPropagation();" style="width: 78px; padding: 0.2rem 0.45rem; font-size: 0.875rem; font-weight: 700; text-align: center; border-color: rgba(99, 102, 241, 0.55); background: rgba(15, 23, 42, 0.75);">
                                 <strong>%</strong>
                             </span>
-                            <span>discount for Weekdays (<strong>Sun, Mon, Tue, Wed, Thu</strong>; Weekend is <strong>Fri, Sat</strong>) on top of the <span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% (Guest) and <span id="lbl-member-disc">{{ $memberDiscPct }}</span>% (Member)</span>
+                            <span>discount for Weekdays (<strong>Mon to Thu</strong>; Weekend is <strong>Fri to Sun</strong>) on top of the <span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% (Guest) and <span id="lbl-member-disc">{{ $memberDiscPct }}</span>% (Member)</span>
                         </label>
                     </div>
                     <div class="checkbox-wrap" style="margin-bottom: 0;">
