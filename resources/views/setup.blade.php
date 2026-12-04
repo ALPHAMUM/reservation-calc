@@ -489,12 +489,16 @@
                 </div>
 
                 <div style="display: flex; flex-direction: column; gap: 0.65rem; background: rgba(99, 102, 241, 0.08); border: 1px solid rgba(99, 102, 241, 0.25); border-radius: 0.75rem; padding: 0.9rem 1.1rem; margin-bottom: 1.5rem;">
-                    <div class="checkbox-wrap" style="margin-bottom: 0;">
+                    <div class="checkbox-wrap" style="margin-bottom: 0; flex-wrap: wrap;">
                         <input type="checkbox" id="weekday_extra_discount_enabled" name="base_rates[weekday_extra_discount_enabled]" {{ $weekdayExtraEnabled ? 'checked' : '' }} onchange="recalculateAllSectoralRates()">
-                        <label for="weekday_extra_discount_enabled" class="form-label" style="margin:0; color: #e2e8f0; font-weight: 500; cursor: pointer;">
-                            Allow additional <strong>10%</strong> discount for Weekdays (<strong>Sun, Mon, Tue, Wed, Thu</strong>; Weekend is <strong>Fri, Sat</strong>) on top of the <span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% (Guest) and <span id="lbl-member-disc">{{ $memberDiscPct }}</span>% (Member)
+                        <label for="weekday_extra_discount_enabled" class="form-label" style="margin:0; color: #e2e8f0; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0.35rem;">
+                            <span>Allow additional</span>
+                            <span style="display: inline-flex; align-items: center; gap: 0.2rem;">
+                                <input type="number" step="0.01" min="0" max="100" id="weekday_extra_pct_input" name="base_rates[weekday_extra_discount_percent]" class="form-control" value="{{ $weekdayExtraPct }}" oninput="recalculateAllSectoralRates()" onclick="event.stopPropagation();" style="width: 78px; padding: 0.2rem 0.45rem; font-size: 0.875rem; font-weight: 700; text-align: center; border-color: rgba(99, 102, 241, 0.55); background: rgba(15, 23, 42, 0.75);">
+                                <strong>%</strong>
+                            </span>
+                            <span>discount for Weekdays (<strong>Sun, Mon, Tue, Wed, Thu</strong>; Weekend is <strong>Fri, Sat</strong>) on top of the <span id="lbl-guest-disc">{{ $guestDiscPct }}</span>% (Guest) and <span id="lbl-member-disc">{{ $memberDiscPct }}</span>% (Member)</span>
                         </label>
-                        <input type="hidden" id="weekday_extra_pct_input" name="base_rates[weekday_extra_discount_percent]" value="{{ $weekdayExtraPct }}">
                     </div>
                     <div class="checkbox-wrap" style="margin-bottom: 0;">
                         <input type="checkbox" id="airfare_free" name="infants[airfare_free]" {{ !empty($settings['infants']['airfare_free']) ? 'checked' : '' }}>
@@ -1681,7 +1685,8 @@
         const guestDisc = parseFloat(document.getElementById('guest_disc_pct_input')?.value ?? 20) || 0;
         const memberDisc = parseFloat(document.getElementById('member_disc_pct_input')?.value ?? 40) || 0;
         const weekdayEnabled = !!document.getElementById('weekday_extra_discount_enabled')?.checked;
-        const weekdayExtra = parseFloat(document.getElementById('weekday_extra_pct_input')?.value ?? 10) || 10;
+        const rawWeekdayExtra = parseFloat(document.getElementById('weekday_extra_pct_input')?.value);
+        const weekdayExtra = isNaN(rawWeekdayExtra) ? 0 : rawWeekdayExtra;
         return { guestDisc, memberDisc, weekdayEnabled, weekdayExtra };
     }
 
